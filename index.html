@@ -799,7 +799,10 @@
             </div>
 
             <div class="grid grid-cols-4 gap-1 mb-2" id="source-list-1"></div>
-            <p class="text-[9px] text-zinc-500 mb-1">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <p class="text-[9px] text-zinc-500">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
+              <button id="btn-file-play-1" onclick="toggleFilePlayback(1)" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold" type="button">PUTAR</button>
+            </div>
 
             <div id="hw-in-box-1" class="hidden space-y-1.5">
               <select id="hw-in-select-1" onchange="bindHardwareInputDevice(1, this.value)"
@@ -825,7 +828,10 @@
             </div>
 
             <div class="grid grid-cols-4 gap-1 mb-2" id="source-list-2"></div>
-            <p class="text-[9px] text-zinc-500 mb-1">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <p class="text-[9px] text-zinc-500">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
+              <button id="btn-file-play-2" onclick="toggleFilePlayback(2)" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold" type="button">PUTAR</button>
+            </div>
 
             <div id="hw-in-box-2" class="hidden space-y-1.5">
               <select id="hw-in-select-2" onchange="bindHardwareInputDevice(2, this.value)"
@@ -2782,6 +2788,9 @@
 
       state.channels[ch].source = sourceType;
       renderSourceLists();
+      const filePlayButton = document.getElementById(`btn-file-play-${ch}`);
+      filePlayButton.classList.toggle('hidden', sourceType !== 'file' || !dsp.ch[ch].audioEl);
+      filePlayButton.textContent = 'PUTAR';
 
       if (sourceType === 'file') {
         // Keep the file picker in the original user gesture for iOS Safari.
@@ -2842,17 +2851,50 @@
       if (audioEl.dataset.url) URL.revokeObjectURL(audioEl.dataset.url);
       audioEl.dataset.url = url;
       audioEl.src = url;
-      audioEl.play().catch(err => {
-        const message = err.name === 'NotSupportedError'
-          ? 'Format file ini tidak didukung browser. Coba MP3 atau WAV.'
-          : `Gagal memutar file: ${err.message}`;
+      audioEl.load();
+      event.target.value = '';
+
+      const playButton = document.getElementById(`btn-file-play-${ch}`);
+      playButton.classList.remove('hidden');
+      playButton.textContent = 'PUTAR';
+      document.getElementById(`ch${ch}-file-name`).textContent = file.name;
+      showToast('File siap. Tekan PUTAR untuk mendengarkan.');
+    }
+
+    function toggleFilePlayback(ch) {
+      const audioEl = dsp.ch[ch].audioEl;
+      const playButton = document.getElementById(`btn-file-play-${ch}`);
+      if (!audioEl || !audioEl.src) {
+        showToast('Pilih file audio terlebih dahulu.');
+        return;
+      }
+
+      if (!audioEl.paused) {
+        audioEl.pause();
+        playButton.textContent = 'PUTAR';
+        return;
+      }
+
+      if (!audioCtx) initAudioEngine();
+      const resumePromise = audioCtx.state === 'suspended'
+        ? audioCtx.resume()
+        : Promise.resolve();
+      const playbackPromise = audioEl.play();
+
+      Promise.all([resumePromise, playbackPromise]).then(() => {
+        state.audioStarted = true;
+        updatePowerUI();
+        playButton.textContent = 'JEDA';
+        showToast(`CH ${ch} memutar: ${document.getElementById(`ch${ch}-file-name`).textContent}`);
+      }).catch(err => {
+        playButton.textContent = 'PUTAR';
+        const message = err.name === 'NotAllowedError'
+          ? 'Safari menolak pemutaran. Tekan PUTAR setelah file dipilih.'
+          : err.name === 'NotSupportedError'
+            ? 'Format file ini tidak didukung browser. Coba MP3 atau WAV.'
+            : `Gagal memutar file: ${err.message}`;
         showToast(message);
       });
-      event.target.value = '';
-      if (audioCtx.state === 'suspended') audioCtx.resume().then(updatePowerUI);
-
-      document.getElementById(`ch${ch}-file-name`).textContent = file.name;
-      showToast(`CH ${ch} memutar: ${file.name}`);
     }
 
     function dbToGain(db) {
