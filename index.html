@@ -5014,6 +5014,82 @@ function drawPAZSpectrum(dt) {
   setTimeout(fitMobileRack, 120);
 })();
 </script>
+<style id="zq-fix-v3">
+@media (max-width: 1023px) {
+  #view-rear .hw-trs-jack { width: 42px !important; height: 42px !important; }
+  #view-rear .hw-trs-bore { width: 21px !important; height: 21px !important; }
+  #view-rear .rack-slot-badge { left: 6px !important; top: 10px !important; transform: none !important; }
+  #view-rear .brushed-navy-steel, #view-rear .brushed-black-steel { padding-left: 16px !important; padding-right: 16px !important; }
+  #view-rear .rack-side-rail { width: 18px !important; }
+}
+</style>
+<script id="zq-fix-v3-js">
+(function () {
+  function syncDn360Zero() {
+    document.querySelectorAll('#dn360-faders-a, #dn360-faders-b').forEach((bankEl, bIdx) => {
+      const bankKey = bIdx === 0 ? 'a' : 'b';
+      const maxScale = (window.state && state.dn360 && state.dn360[bankKey]) ? state.dn360[bankKey].scale : 12;
+      const bands = (window.state && state.dn360 && state.dn360[bankKey]) ? state.dn360[bankKey].bands : [];
+      const cols = bankEl.children;
+      for (let i = 0; i < cols.length; i++) {
+        const track = cols[i].querySelector('.dn360-fader-track');
+        const cap = cols[i].querySelector('.dn360-fader-cap');
+        if (!track || !cap) continue;
+        const dbVal = typeof bands[i] === 'number' ? bands[i] : 0;
+        const clamped = Math.max(-maxScale, Math.min(maxScale, dbVal));
+        const norm = (clamped + maxScale) / (maxScale * 2);
+        const trackH = track.clientHeight || 92;
+        const capH = cap.offsetHeight || 20;
+        const topPx = (1 - norm) * Math.max(0, trackH - capH);
+        cap.style.top = topPx + 'px';
+      }
+    });
+  }
+
+  function patchCableCoords() {
+    if (typeof window.getJackCenterInSvg !== 'function') return;
+    const origGet = window.getJackCenterInSvg;
+    window.getJackCenterInSvg = function (jackId, container, baseRect, scaleX, scaleY) {
+      const el = document.querySelector(`[data-jack="${jackId}"]`);
+      const cont = container || document.getElementById('patchbay-container');
+      if (!el || !cont) return origGet.apply(this, arguments);
+      const bore = el.querySelector('.hw-trs-bore') || el;
+      const rB = bore.getBoundingClientRect();
+      const rC = cont.getBoundingClientRect();
+      const z = (window.innerWidth < 1024 && el.closest('.zq-autofit'))
+        ? parseFloat(getComputedStyle(el.closest('.zq-autofit')).zoom) || 1
+        : 1;
+      const sx = (scaleX || 1) * z;
+      const sy = (scaleY || 1) * z;
+      return {
+        x: (rB.left + rB.width / 2 - rC.left) / sx,
+        y: (rB.top + rB.height / 2 - rC.top) / sy
+      };
+    };
+  }
+
+  function runAllFix() {
+    patchCableCoords();
+    syncDn360Zero();
+    if (typeof window.renderPatchCables === 'function' && state.activeTab === 'rear') {
+      requestAnimationFrame(() => window.renderPatchCables());
+    }
+  }
+
+  const origRenderDn = window.renderDN360;
+  if (typeof origRenderDn === 'function') {
+    window.renderDN360 = function () {
+      const res = origRenderDn.apply(this, arguments);
+      requestAnimationFrame(syncDn360Zero);
+      return res;
+    };
+  }
+
+  window.addEventListener('load', () => setTimeout(runAllFix, 150));
+  window.addEventListener('resize', () => setTimeout(runAllFix, 80));
+  setTimeout(runAllFix, 250);
+})();
+</script>
 </body>
 </html>
 
