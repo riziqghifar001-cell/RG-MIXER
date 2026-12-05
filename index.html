@@ -2,7 +2,7 @@
 <html lang="id" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" href="data:," />
   <title>RG Mixer — Simple • Professional • Anywhere</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -482,7 +482,7 @@
       background-position: right 0.6rem center;
       background-size: 0.9rem;
     }
-  @media (min-width: 1024px) { body { zoom: 0.78; } }
+  @media(min-width:1024px){main{max-width:1280px!important}}@media(max-width:640px){.m32-fader-cap{width:26px;height:42px}.hw-trs-jack{width:36px;height:36px}.hw-trs-bore{width:18px;height:18px}#view-mixer>.lg\:col-span-8{gap:6px}#channel-strip-1,#channel-strip-2,#master-strip{padding:6px}}
   </style>
 <style>
 /* ZQ-RACK-REF-STYLE */
@@ -548,15 +548,15 @@
 
       <nav class="flex items-center bg-zinc-900/90 p-1 rounded-xl border border-zinc-800 gap-1">
         <button onclick="switchTab('mixer')" id="tab-btn-mixer"
-          class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-black shadow">
+          class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-black shadow" type="button">
           MIXER
         </button>
         <button onclick="switchTab('rack')" id="tab-btn-rack"
-          class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-300 hover:text-white transition">
+          class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-300 hover:text-white transition" type="button">
           VIRTUAL RACK (EQX)
         </button>
         <button onclick="switchTab('rear')" id="tab-btn-rear"
-          class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-300 hover:text-white transition">
+          class="tab-btn px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-300 hover:text-white transition" type="button">
           PANEL BELAKANG
         </button>
       </nav>
@@ -564,11 +564,11 @@
       <div class="flex items-center gap-2">
         <button onclick="setUnityFlatAll()"
           class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-zinc-700 transition active:scale-95"
-          title="Set semua Gain, EQ, Fader ke 0.0 dB Flat (suara persis sumber)">
+          title="Set semua Gain, EQ, Fader ke 0.0 dB Flat (suara persis sumber)" type="button">
           FLAT 0dB
         </button>
         <button id="btn-power-audio" onclick="toggleAudioEngine()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition active:scale-95">
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition active:scale-95" type="button">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
           </svg>
@@ -610,11 +610,11 @@
 
           <div class="grid grid-cols-2 gap-1.5 my-2">
             <button id="mute-ch1" onclick="toggleMute(1)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition">
+              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition" type="button">
               MUTE
             </button>
             <button id="solo-ch1" onclick="toggleSolo(1)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-amber-900/70 bg-gradient-to-b from-amber-950/60 to-black text-amber-400 shadow-inner hover:bg-amber-900/40 transition">
+              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-amber-900/70 bg-gradient-to-b from-amber-950/60 to-black text-amber-400 shadow-inner hover:bg-amber-900/40 transition" type="button">
               SOLO
             </button>
           </div>
@@ -638,11 +638,11 @@
 
           <div class="grid grid-cols-2 gap-1.5 my-2">
             <button id="mute-ch2" onclick="toggleMute(2)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition">
+              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition" type="button">
               MUTE
             </button>
             <button id="solo-ch2" onclick="toggleSolo(2)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-amber-900/70 bg-gradient-to-b from-amber-950/60 to-black text-amber-400 shadow-inner hover:bg-amber-900/40 transition">
+              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-amber-900/70 bg-gradient-to-b from-amber-950/60 to-black text-amber-400 shadow-inner hover:bg-amber-900/40 transition" type="button">
               SOLO
             </button>
           </div>
@@ -691,7 +691,7 @@
               <span class="text-amber-400">🎛️</span> FLEXIBLE INPUT ROUTING
             </h2>
             <button onclick="scanAudioHardware(true)"
-              class="px-2 py-0.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] font-mono-tech font-bold text-amber-400 transition active:scale-95">
+              class="px-2 py-0.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] font-mono-tech font-bold text-amber-400 transition active:scale-95" type="button">
               ↻ SCAN DRIVER
             </button>
           </div>
@@ -834,11 +834,11 @@
 
         <div class="flex flex-wrap items-center gap-2">
           <button onclick="toggleEqxBypass()" id="btn-eqx-bypass"
-            class="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition">
+            class="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition" type="button">
             DN360 EQ: ACTIVE
           </button>
           <button onclick="resetEqx()"
-            class="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition">
+            class="px-3 py-1.5 rounded-xl text-xs font-extrabold border border-amber-500/40 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition" type="button">
             FLAT 0.0 dB
           </button>
         </div>
@@ -912,14 +912,14 @@
                     <div class="flex items-center gap-3">
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>12</span>
-                        <button onclick="toggleDn360Scale('a')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5">
+                        <button onclick="toggleDn360Scale('a')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-scale-thumb-a" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 0px;"></span>
                         </button>
                         <span>6</span>
                       </div>
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>IN</span>
-                        <button onclick="toggleDn360Hpf('a')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5">
+                        <button onclick="toggleDn360Hpf('a')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-hpf-thumb-a" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 8px;"></span>
                         </button>
                         <span>OUT</span>
@@ -994,14 +994,14 @@
                     <div class="flex items-center gap-3">
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>12</span>
-                        <button onclick="toggleDn360Scale('b')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5">
+                        <button onclick="toggleDn360Scale('b')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-scale-thumb-b" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 0px;"></span>
                         </button>
                         <span>6</span>
                       </div>
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>IN</span>
-                        <button onclick="toggleDn360Hpf('b')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5">
+                        <button onclick="toggleDn360Hpf('b')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-hpf-thumb-b" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 8px;"></span>
                         </button>
                         <span>OUT</span>
@@ -1073,12 +1073,12 @@
 
               <!-- Bypass & Slave Switches -->
               <div class="flex items-center gap-3 shrink-0">
-                <button onclick="toggleDbxBypass()" class="flex flex-col items-center group cursor-pointer">
+                <button onclick="toggleDbxBypass()" class="flex flex-col items-center group cursor-pointer" type="button">
                   <span id="dbx-bypass-led" class="w-2 h-2 rounded-full bg-red-950 border border-red-900 mb-1"></span>
                   <span class="w-4 h-4 rounded-full bg-zinc-800 border-2 border-zinc-600 group-hover:border-zinc-400 shadow-inner"></span>
                   <span class="text-[7px] font-mono-tech font-bold text-zinc-400 mt-1">BYPASS</span>
                 </button>
-                <button onclick="toggleDbxOverEasy()" class="flex flex-col items-center group cursor-pointer">
+                <button onclick="toggleDbxOverEasy()" class="flex flex-col items-center group cursor-pointer" type="button">
                   <span id="dbx-overeasy-led" class="w-2 h-2 rounded-full bg-emerald-400 shadow shadow-emerald-400 mb-1"></span>
                   <span class="w-4 h-4 rounded-full bg-zinc-800 border-2 border-zinc-600 group-hover:border-zinc-400 shadow-inner"></span>
                   <span class="text-[7px] font-mono-tech font-bold text-zinc-400 mt-1">OVEREASY</span>
@@ -1136,7 +1136,7 @@
               <span class="text-[11px] text-zinc-400">Geser knob Threshold, Ratio & Output Gain • Double-click untuk default.</span>
             </div>
             <button id="btn-toggle-comp" onclick="toggleCompressor()"
-              class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition">
+              class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition" type="button">
               PASANG KE RAK (OFF)
             </button>
           </div>
@@ -1174,12 +1174,12 @@
     <div id="spx-knob-mix" class="dbx-knob spxr-datak" style="background: radial-gradient(circle at 35% 30%, #3f3f46 0%, #18181b 70%, #09090b 100%);"></div>
   </div>
   <div class="spxr-keys">
-    <button onclick="cycleSpxPreset(-1)" class="spx-btn">PROG ▲</button>
-    <button onclick="toggleReverb()" class="spx-btn spxr-red">MEMORY</button>
-    <button onclick="cycleSpxPreset(1)" class="spx-btn">EDIT</button>
-    <button onclick="cycleSpxPreset(1)" class="spx-btn">PROG ▼</button>
-    <button onclick="showToast('Preset SPX990 tersimpan')" class="spx-btn">STORE</button>
-    <button onclick="toggleReverb()" id="spx-btn-bypass" class="spx-btn spxr-amber">BYPASS</button>
+    <button onclick="cycleSpxPreset(-1)" class="spx-btn" type="button">PROG ▲</button>
+    <button onclick="toggleReverb()" class="spx-btn spxr-red" type="button">MEMORY</button>
+    <button onclick="cycleSpxPreset(1)" class="spx-btn" type="button">EDIT</button>
+    <button onclick="cycleSpxPreset(1)" class="spx-btn" type="button">PROG ▼</button>
+    <button onclick="showToast('Preset SPX990 tersimpan')" class="spx-btn" type="button">STORE</button>
+    <button onclick="toggleReverb()" id="spx-btn-bypass" class="spx-btn spxr-amber" type="button">BYPASS</button>
   </div>
   <div class="spxr-brand">
     <div class="spxr-logo">YAMAHA <b>SPX990</b></div>
@@ -1199,7 +1199,7 @@
               <span class="text-[11px] text-zinc-400">Pilih preset reverb/delay atau naikkan knob AUX 1 / AUX 2 pada channel mixer.</span>
             </div>
             <button id="btn-toggle-reverb" onclick="toggleReverb()"
-              class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition">
+              class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition" type="button">
               PASANG KE RAK (OFF)
             </button>
           </div>
@@ -1214,15 +1214,15 @@
       <div class="flex flex-wrap items-center justify-between gap-2 bg-[#14161b] border border-zinc-800 rounded-2xl p-2.5 sm:p-3">
         <div class="flex flex-wrap items-center gap-2">
           <button onclick="toggleCableMode()" id="btn-cable-mode"
-            class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-black text-xs font-black tracking-wide shadow-md shadow-amber-500/20">
+            class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-black text-xs font-black tracking-wide shadow-md shadow-amber-500/20" type="button">
             KABEL
           </button>
           <button onclick="disconnectAllCables()"
-            class="px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-red-950/70 border border-zinc-700 text-xs font-extrabold text-zinc-200 transition">
+            class="px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-red-950/70 border border-zinc-700 text-xs font-extrabold text-zinc-200 transition" type="button">
             LEPAS SEMUA (<span id="cable-count">6</span>)
           </button>
           <button onclick="restoreDefaultCables()"
-            class="px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-amber-400 transition">
+            class="px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-amber-400 transition" type="button">
             DEFAULT
           </button>
         </div>
@@ -1230,11 +1230,11 @@
         <div class="flex items-center gap-1.5">
           <span class="text-[11px] font-bold text-zinc-400 mr-1">ZOOM</span>
           <button onclick="setRearZoom(1)" id="zoom-btn-1"
-            class="px-2.5 py-1 rounded-lg bg-amber-500 text-black text-xs font-black">
+            class="px-2.5 py-1 rounded-lg bg-amber-500 text-black text-xs font-black" type="button">
             1x
           </button>
           <button onclick="setRearZoom(1.3)" id="zoom-btn-2"
-            class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 border border-zinc-700 text-xs font-black">
+            class="px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 border border-zinc-700 text-xs font-black" type="button">
             2x
           </button>
         </div>
@@ -2262,9 +2262,7 @@
     }
 
     if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-      navigator.mediaDevices.addEventListener('devicechange', () => {
-        scanAudioHardware(false);
-      });
+      
     }
 
     function renderSourceLists() {
@@ -3864,225 +3862,11 @@
         });
       })();
         drawPAZSpectrum(dt);
-                // RG_CH_PEAK_PATCH_START
-    (function(){
-      const stepD = (typeof dt !== "undefined" && isFinite(dt) && dt > 0) ? Math.min(dt, 0.1) : 0.016;
-      const ctxLive = (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "running");
-      function paintSingleLed(led, on, dtVal) {
-        if (!led) return;
-        if (on) led.dataset.pkHold = "0.45";
-        else led.dataset.pkHold = String(Math.max(0, (parseFloat(led.dataset.pkHold || "0") - dtVal)));
-        const h = parseFloat(led.dataset.pkHold || "0");
-        const active = on || h > 0;
-        const g = Math.min(1, h / 0.2);
-        led.style.display = "inline-block";
-        led.style.borderRadius = "9999px";
-        led.style.borderWidth = "1px";
-        led.style.borderStyle = "solid";
-        if (active) {
-          led.style.background = "radial-gradient(circle at 32% 28%, #ffffff 0%, #ff6b6b 24%, #ef4444 58%, #7f1d1d 100%)";
-          led.style.borderColor = "#fecaca";
-          led.style.boxShadow = `0 0 ${Math.round(5 + g * 8)}px rgba(255, 59, 48, 0.95), 0 0 ${Math.round(12 + g * 12)}px rgba(220, 38, 38, 0.65), inset 0 1px 2px rgba(255,255,255,0.85)`;
-          led.style.transform = `scale(${(1 + g * 0.06).toFixed(3)})`;
-        } else {
-          led.style.background = "radial-gradient(circle at 35% 30%, #3a1515 0%, #1d0b0b 65%, #0c0505 100%)";
-          led.style.borderColor = "rgba(255, 255, 255, 0.14)";
-          led.style.boxShadow = "0 1px 1px rgba(255,255,255,0.06), inset 0 1px 3px rgba(0,0,0,0.95)";
-          led.style.transform = "scale(1)";
-        }
-      }
-      function resetExtraLeds(extras) {
-        extras.forEach(el => {
-          el.dataset.pkHold = "0";
-          el.style.background = "";
-          el.style.boxShadow = "";
-          el.style.transform = "";
-          el.style.borderColor = "";
-        });
-      }
-      function pickSingleChannelLed(strip) {
-        if (!strip) return { primary: null, extras: [] };
-        const peakLabel = Array.from(strip.querySelectorAll("span, div, button, label")).find(
-          el => el.children.length === 0 && (el.textContent || "").trim().toUpperCase() === "PEAK"
-        );
-        const candidates = [];
-        strip.querySelectorAll("span, div, i").forEach(el => {
-          if (el.children.length === 0 && (el.textContent || "").trim() === "") {
-            const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-            const isDot = r && r.width >= 4 && r.width <= 22 && r.height >= 4 && r.height <= 22;
-            const nearPeak = peakLabel && peakLabel.parentElement && peakLabel.parentElement.contains(el);
-            if (isDot && nearPeak) candidates.push(el);
-          }
-        });
-        if (candidates.length === 0) {
-          strip.querySelectorAll("span, div, i").forEach(el => {
-            if (el.children.length === 0 && (el.textContent || "").trim() === "") {
-              const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-              if (r && r.width >= 5 && r.width <= 18 && r.height >= 5 && r.height <= 18 && r.top < 200) {
-                candidates.push(el);
-              }
-            }
-          });
-        }
-        const primary = candidates[0] || null;
-        const extras = candidates.slice(1);
-        return { primary, extras };
-      }
-      [1, 2].forEach(ch => {
-        const strip = document.getElementById("channel-strip-" + ch);
-        if (!strip) return;
-        const { primary, extras } = pickSingleChannelLed(strip);
-        resetExtraLeds(extras);
-        let muted = false;
-        strip.querySelectorAll("button").forEach(b => {
-          if ((b.textContent || "").trim().toUpperCase() === "MUTE") {
-            const bg = getComputedStyle(b).backgroundColor || "";
-            if (b.classList.contains("active") || b.getAttribute("aria-pressed") === "true" || /rgb\(\s*(18[0-9]|19[0-9]|2[0-4][0-9]|25[0-5])\s*,\s*([0-5][0-9])\s*,\s*([0-5][0-9])\s*\)/i.test(bg)) {
-              muted = true;
-            }
-          }
-        });
-        let chPeak = 0;
-        if (ctxLive && !muted) {
-          const mPeakNow = Math.max(typeof peakL !== "undefined" ? peakL : 0, typeof peakR !== "undefined" ? peakR : 0, typeof levelL !== "undefined" ? levelL : 0, typeof levelR !== "undefined" ? levelR : 0);
-          if (typeof dsp !== "undefined" && dsp) {
-            const cand = [
-              dsp["analyserCh" + ch],
-              dsp["ch" + ch + "Analyser"],
-              Array.isArray(dsp.channels) && dsp.channels[ch - 1] && (dsp.channels[ch - 1].analyser || dsp.channels[ch - 1].postAnalyser || dsp.channels[ch - 1].meterAnalyser)
-            ].filter(Boolean);
-            cand.forEach(an => {
-              if (typeof an.getFloatTimeDomainData === "function") {
-                if (!window["_pkChBuf_" + ch]) window["_pkChBuf_" + ch] = new Float32Array(256);
-                an.getFloatTimeDomainData(window["_pkChBuf_" + ch]);
-                for (let i = 0; i < window["_pkChBuf_" + ch].length; i++) {
-                  const v = Math.abs(window["_pkChBuf_" + ch][i]);
-                  if (v > chPeak) chPeak = v;
-                }
-              }
-            });
-          }
-          const dbText = Array.from(strip.querySelectorAll("span, div")).map(e => (e.textContent || "").trim()).find(t => /^[+-]?\d+(\.\d+)?\s*dB$/i.test(t) && parseFloat(t) > 0);
-          if (chPeak === 0 && mPeakNow >= 0.85 && (dbText || strip.style.boxShadow)) {
-            chPeak = mPeakNow;
-          }
-        }
-        const trig = ctxLive && !muted && chPeak >= 0.85;
-        /* ZQ_PEAK_PFL_PATCH: LED lama dinonaktifkan, diganti modul peak baru */
-      });
-    })();
-    // RG_CH_PEAK_PATCH_END
+                
         requestAnimationFrame(render);
       }
 
-              // RG_CH_PEAK_PATCH_START
-    (function(){
-      const stepD = (typeof dt !== "undefined" && isFinite(dt) && dt > 0) ? Math.min(dt, 0.1) : 0.016;
-      const ctxLive = (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "running");
-      function paintSingleLed(led, on, dtVal) {
-        if (!led) return;
-        if (on) led.dataset.pkHold = "0.45";
-        else led.dataset.pkHold = String(Math.max(0, (parseFloat(led.dataset.pkHold || "0") - dtVal)));
-        const h = parseFloat(led.dataset.pkHold || "0");
-        const active = on || h > 0;
-        const g = Math.min(1, h / 0.2);
-        led.style.display = "inline-block";
-        led.style.borderRadius = "9999px";
-        led.style.borderWidth = "1px";
-        led.style.borderStyle = "solid";
-        if (active) {
-          led.style.background = "radial-gradient(circle at 32% 28%, #ffffff 0%, #ff6b6b 24%, #ef4444 58%, #7f1d1d 100%)";
-          led.style.borderColor = "#fecaca";
-          led.style.boxShadow = `0 0 ${Math.round(5 + g * 8)}px rgba(255, 59, 48, 0.95), 0 0 ${Math.round(12 + g * 12)}px rgba(220, 38, 38, 0.65), inset 0 1px 2px rgba(255,255,255,0.85)`;
-          led.style.transform = `scale(${(1 + g * 0.06).toFixed(3)})`;
-        } else {
-          led.style.background = "radial-gradient(circle at 35% 30%, #3a1515 0%, #1d0b0b 65%, #0c0505 100%)";
-          led.style.borderColor = "rgba(255, 255, 255, 0.14)";
-          led.style.boxShadow = "0 1px 1px rgba(255,255,255,0.06), inset 0 1px 3px rgba(0,0,0,0.95)";
-          led.style.transform = "scale(1)";
-        }
-      }
-      function resetExtraLeds(extras) {
-        extras.forEach(el => {
-          el.dataset.pkHold = "0";
-          el.style.background = "";
-          el.style.boxShadow = "";
-          el.style.transform = "";
-          el.style.borderColor = "";
-        });
-      }
-      function pickSingleChannelLed(strip) {
-        if (!strip) return { primary: null, extras: [] };
-        const peakLabel = Array.from(strip.querySelectorAll("span, div, button, label")).find(
-          el => el.children.length === 0 && (el.textContent || "").trim().toUpperCase() === "PEAK"
-        );
-        const candidates = [];
-        strip.querySelectorAll("span, div, i").forEach(el => {
-          if (el.children.length === 0 && (el.textContent || "").trim() === "") {
-            const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-            const isDot = r && r.width >= 4 && r.width <= 22 && r.height >= 4 && r.height <= 22;
-            const nearPeak = peakLabel && peakLabel.parentElement && peakLabel.parentElement.contains(el);
-            if (isDot && nearPeak) candidates.push(el);
-          }
-        });
-        if (candidates.length === 0) {
-          strip.querySelectorAll("span, div, i").forEach(el => {
-            if (el.children.length === 0 && (el.textContent || "").trim() === "") {
-              const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-              if (r && r.width >= 5 && r.width <= 18 && r.height >= 5 && r.height <= 18 && r.top < 200) {
-                candidates.push(el);
-              }
-            }
-          });
-        }
-        const primary = candidates[0] || null;
-        const extras = candidates.slice(1);
-        return { primary, extras };
-      }
-      [1, 2].forEach(ch => {
-        const strip = document.getElementById("channel-strip-" + ch);
-        if (!strip) return;
-        const { primary, extras } = pickSingleChannelLed(strip);
-        resetExtraLeds(extras);
-        let muted = false;
-        strip.querySelectorAll("button").forEach(b => {
-          if ((b.textContent || "").trim().toUpperCase() === "MUTE") {
-            const bg = getComputedStyle(b).backgroundColor || "";
-            if (b.classList.contains("active") || b.getAttribute("aria-pressed") === "true" || /rgb\(\s*(18[0-9]|19[0-9]|2[0-4][0-9]|25[0-5])\s*,\s*([0-5][0-9])\s*,\s*([0-5][0-9])\s*\)/i.test(bg)) {
-              muted = true;
-            }
-          }
-        });
-        let chPeak = 0;
-        if (ctxLive && !muted) {
-          const mPeakNow = Math.max(typeof peakL !== "undefined" ? peakL : 0, typeof peakR !== "undefined" ? peakR : 0, typeof levelL !== "undefined" ? levelL : 0, typeof levelR !== "undefined" ? levelR : 0);
-          if (typeof dsp !== "undefined" && dsp) {
-            const cand = [
-              dsp["analyserCh" + ch],
-              dsp["ch" + ch + "Analyser"],
-              Array.isArray(dsp.channels) && dsp.channels[ch - 1] && (dsp.channels[ch - 1].analyser || dsp.channels[ch - 1].postAnalyser || dsp.channels[ch - 1].meterAnalyser)
-            ].filter(Boolean);
-            cand.forEach(an => {
-              if (typeof an.getFloatTimeDomainData === "function") {
-                if (!window["_pkChBuf_" + ch]) window["_pkChBuf_" + ch] = new Float32Array(256);
-                an.getFloatTimeDomainData(window["_pkChBuf_" + ch]);
-                for (let i = 0; i < window["_pkChBuf_" + ch].length; i++) {
-                  const v = Math.abs(window["_pkChBuf_" + ch][i]);
-                  if (v > chPeak) chPeak = v;
-                }
-              }
-            });
-          }
-          const dbText = Array.from(strip.querySelectorAll("span, div")).map(e => (e.textContent || "").trim()).find(t => /^[+-]?\d+(\.\d+)?\s*dB$/i.test(t) && parseFloat(t) > 0);
-          if (chPeak === 0 && mPeakNow >= 0.85 && (dbText || strip.style.boxShadow)) {
-            chPeak = mPeakNow;
-          }
-        }
-        const trig = ctxLive && !muted && chPeak >= 0.85;
-        /* ZQ_PEAK_PFL_PATCH: LED lama dinonaktifkan, diganti modul peak baru */
-      });
-    })();
-    // RG_CH_PEAK_PATCH_END
+              
         requestAnimationFrame(render);
     }
 
@@ -4902,6 +4686,7 @@ function drawPAZSpectrum(dt) {
   requestAnimationFrame(loop);
 })();
 </script>
+<script>document.addEventListener("pointerdown",function(){if(typeof audioCtx!=="undefined"&&audioCtx&&audioCtx.state==="suspended"){audioCtx.resume().then(function(){if(typeof updatePowerUI==="function")updatePowerUI();});}},{passive:true});if(typeof navigator!=="undefined"&&navigator.mediaDevices&&typeof navigator.mediaDevices.enumerateDevices!=="function"){document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById("sink-support-badge");if(b){b.textContent="NO MEDIA API";b.className="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";}});}</script>
 </body>
 </html>
 
