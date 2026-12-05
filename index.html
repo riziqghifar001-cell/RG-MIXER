@@ -522,6 +522,101 @@
 .spxr-pwr{padding-right:8px}
 .spxr-rocker{width:30px;height:46px;border-radius:3px;background:linear-gradient(180deg,#0d0d10 0%,#26282d 48%,#0d0d10 52%,#3b3e45 100%);border:1px solid #000;box-shadow:0 2px 5px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.2)}
 </style>
+<style>
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  header {
+    padding-top: max(0.625rem, env(safe-area-inset-top));
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  header > div,
+  main,
+  #view-mixer > * {
+    min-width: 0;
+  }
+
+  header nav {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  header nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  header nav .tab-btn {
+    flex: 0 0 auto;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  #toast-box {
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    left: max(1rem, env(safe-area-inset-left));
+    width: min(28rem, calc(100vw - 2rem));
+    margin-inline: auto;
+  }
+
+  #toast-msg {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 640px) {
+    main {
+      padding: 0.5rem;
+    }
+
+    #view-mixer > .lg\:col-span-8 {
+      min-width: 0;
+      grid-template-columns: repeat(3, minmax(144px, 1fr));
+      gap: 0.5rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      padding-bottom: 0.35rem;
+      scrollbar-width: thin;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #view-mixer > .lg\:col-span-4 {
+      min-width: 0;
+    }
+
+    #channel-strip-1,
+    #channel-strip-2,
+    #master-strip {
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 380px) {
+    header nav .tab-btn {
+      font-size: 0.65rem;
+      flex: 1 1 0;
+      min-width: 0;
+      padding-left: 0.2rem;
+      padding-right: 0.2rem;
+      line-height: 1.15;
+      text-align: center;
+      white-space: normal;
+    }
+  }
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -761,7 +856,7 @@
 
             <select id="hw-out-select" onchange="selectOutputSinkDevice(this.value)"
               class="hw-select w-full bg-zinc-900 border border-zinc-700 focus:border-amber-500 rounded-xl px-3 py-2 pr-8 text-xs font-mono-tech font-semibold text-zinc-100 outline-none">
-              <option value="default">Default Windows Playback Device</option>
+              <option value="default">Default playback device</option>
             </select>
 
             <div id="output-device-list" class="grid grid-cols-1 gap-1 mt-2 max-h-28 overflow-y-auto pr-0.5"></div>
@@ -785,7 +880,7 @@
             INFO ROUTING & DRIVER
           </div>
           <p id="info-output-text" class="text-xs font-medium text-amber-400 mb-2 leading-snug">
-            Output aktif: Default Windows Playback Device
+            Output aktif: Default playback device
           </p>
 
           <div class="space-y-1 text-[11px] font-mono-tech border-t border-zinc-800/80 pt-2">
@@ -1655,7 +1750,7 @@
         wetMix: 0.45
       },
       outputSinkId: 'default',
-      outputDeviceLabel: 'Default Windows Playback Device',
+      outputDeviceLabel: 'Default playback device',
       outputLevel: 1.0,
       selectedJack: null,
       focusedTarget: 'ch1',
@@ -2176,12 +2271,12 @@
       if (lower.includes('scarlett') || lower.includes('focusrite') || lower.includes('usb') || lower.includes('orca') || lower.includes('steinberg') || lower.includes('behringer')) {
         return 'USB/PRO';
       }
-      return 'WDM';
+      return 'AUDIO';
     }
 
     async function scanAudioHardware(requestPermission = false) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
-        showToast('Buka via http://localhost:3000 agar driver Windows terbaca');
+        showToast('Browser ini tidak menyediakan akses perangkat audio. Gunakan browser terbaru melalui HTTPS atau localhost.');
         return;
       }
 
@@ -2190,7 +2285,7 @@
           const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
           tempStream.getTracks().forEach(t => t.stop());
         } catch (err) {
-          showToast('Izin audio diperlukan untuk membaca nama driver Windows');
+          showToast('Izin mikrofon diperlukan untuk membaca nama perangkat audio');
         }
       }
 
@@ -2211,7 +2306,7 @@
         if (inputs.length === 0) {
           const opt = document.createElement('option');
           opt.value = 'default';
-          opt.textContent = 'Default Windows Input (Klik Scan Driver)';
+          opt.textContent = 'Default input device (Pilih Scan Driver)';
           sel.appendChild(opt);
         } else {
           inputs.forEach((dev, idx) => {
@@ -2238,7 +2333,7 @@
       if (outputs.length === 0) {
         const opt = document.createElement('option');
         opt.value = 'default';
-        opt.textContent = '[WDM] Default Windows Playback Device';
+        opt.textContent = 'Default playback device';
         outSel.appendChild(opt);
       } else {
         outputs.forEach((dev, idx) => {
@@ -2257,7 +2352,7 @@
 
       renderOutputDevices();
       if (requestPermission) {
-        showToast(`Ditemukan ${inputs.length} Input & ${outputs.length} Output driver Windows`);
+        showToast(`Ditemukan ${inputs.length} input dan ${outputs.length} output audio`);
       }
     }
 
@@ -2303,7 +2398,7 @@
 
       const list = state.hardwareDevices.outputs.length > 0
         ? state.hardwareDevices.outputs
-        : [{ deviceId: 'default', label: 'Default Windows Playback Device' }];
+        : [{ deviceId: 'default', label: 'Default playback device' }];
 
       list.forEach((dev, idx) => {
         const label = dev.label || `Output Device #${idx + 1}`;
@@ -2403,7 +2498,7 @@
 
         await scanAudioHardware(false);
         const sel = document.getElementById(`hw-in-select-${ch}`);
-        const devLabel = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : 'Windows Input Driver';
+        const devLabel = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : 'Audio input device';
         document.getElementById(`ch${ch}-file-name`).textContent = devLabel;
         showToast(`CH ${ch} terhubung ke ${devLabel}`);
       } catch (err) {
