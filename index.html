@@ -2768,8 +2768,6 @@
     }
 
     async function selectChannelSource(ch, sourceType) {
-      if (!audioCtx) await toggleAudioEngine();
-
       if (dsp.ch[ch].activeStream) {
         dsp.ch[ch].activeStream.getTracks().forEach(t => t.stop());
         dsp.ch[ch].activeStream = null;
@@ -2785,10 +2783,16 @@
       state.channels[ch].source = sourceType;
       renderSourceLists();
 
+      if (sourceType === 'file') {
+        // Keep the file picker in the original user gesture for iOS Safari.
+        document.getElementById(`file-input-${ch}`).click();
+        return;
+      }
+
+      if (!audioCtx) await toggleAudioEngine();
+
       if (sourceType === 'internal') {
         document.getElementById(`ch${ch}-file-name`).textContent = ch === 1 ? 'Synth Loop A' : 'Bass Groove B';
-      } else if (sourceType === 'file') {
-        document.getElementById(`file-input-${ch}`).click();
       } else if (sourceType === 'driver') {
         await rebindHardwareInput(ch);
       } else if (sourceType === 'system') {
