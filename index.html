@@ -799,6 +799,7 @@
             </div>
 
             <div class="grid grid-cols-4 gap-1 mb-2" id="source-list-1"></div>
+            <p class="text-[9px] text-zinc-500 mb-1">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
 
             <div id="hw-in-box-1" class="hidden space-y-1.5">
               <select id="hw-in-select-1" onchange="bindHardwareInputDevice(1, this.value)"
@@ -813,7 +814,7 @@
               </div>
             </div>
 
-            <input type="file" id="file-input-1" accept="audio/*" class="hidden" onchange="handleFileUpload(1, event)" />
+            <input type="file" id="file-input-1" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.weba,.webm" class="hidden" onchange="handleFileUpload(1, event)" />
           </div>
 
           <!-- CH 2 INPUT ROUTING -->
@@ -824,6 +825,7 @@
             </div>
 
             <div class="grid grid-cols-4 gap-1 mb-2" id="source-list-2"></div>
+            <p class="text-[9px] text-zinc-500 mb-1">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
 
             <div id="hw-in-box-2" class="hidden space-y-1.5">
               <select id="hw-in-select-2" onchange="bindHardwareInputDevice(2, this.value)"
@@ -838,7 +840,7 @@
               </div>
             </div>
 
-            <input type="file" id="file-input-2" accept="audio/*" class="hidden" onchange="handleFileUpload(2, event)" />
+            <input type="file" id="file-input-2" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.weba,.webm" class="hidden" onchange="handleFileUpload(2, event)" />
           </div>
         </div>
 
@@ -2836,7 +2838,12 @@
       if (audioEl.dataset.url) URL.revokeObjectURL(audioEl.dataset.url);
       audioEl.dataset.url = url;
       audioEl.src = url;
-      audioEl.play().catch(() => {});
+      audioEl.play().catch(err => {
+        const message = err.name === 'NotSupportedError'
+          ? 'Format file ini tidak didukung browser. Coba MP3 atau WAV.'
+          : `Gagal memutar file: ${err.message}`;
+        showToast(message);
+      });
       event.target.value = '';
       if (audioCtx.state === 'suspended') audioCtx.resume().then(updatePowerUI);
 
