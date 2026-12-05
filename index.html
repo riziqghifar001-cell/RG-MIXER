@@ -4978,6 +4978,42 @@ function drawPAZSpectrum(dt) {
   requestAnimationFrame(loop);
 })();
 </script>
+
+<script>
+(function(){
+  function fitMobileRack(){
+    const w = window.innerWidth;
+    if (w >= 1024) {
+      document.querySelectorAll('.zq-autofit').forEach(el => { el.style.zoom = ''; el.style.transform = ''; el.style.width = ''; });
+      return;
+    }
+    const targets = [
+      { sel: '.dn360-faceplate > .flex > .flex-1 > div', baseW: 920 },
+      { sel: '.dbx160a-chassis > .overflow-x-auto > div', baseW: 1180 },
+      { sel: '.spx990-chassis > .overflow-x-auto > div', baseW: 940 },
+      { sel: '#patchbay-zoom-wrapper', baseW: 840 }
+    ];
+    targets.forEach(t => {
+      const el = document.querySelector(t.sel);
+      if (!el) return;
+      const parent = el.parentElement;
+      const avail = (parent ? parent.clientWidth : w - 24) - 4;
+      if (avail <= 0) return;
+      const sc = Math.min(1, avail / t.baseW);
+      el.classList.add('zq-autofit');
+      el.style.minWidth = t.baseW + 'px';
+      el.style.zoom = sc.toFixed(4);
+    });
+  }
+  window.addEventListener('resize', fitMobileRack);
+  const origSwitch = window.switchTab;
+  if (typeof origSwitch === 'function') {
+    window.switchTab = function(tab){ origSwitch.apply(this, arguments); requestAnimationFrame(fitMobileRack); };
+  }
+  window.addEventListener('load', () => setTimeout(fitMobileRack, 60));
+  setTimeout(fitMobileRack, 120);
+})();
+</script>
 </body>
 </html>
 
