@@ -106,12 +106,8 @@
             <button type="button" class="mixer-zoom-btn" onclick="setMixerZoom(0.1)" aria-label="Perbesar channel strip" title="Perbesar strip">+</button>
           </div>
         </div>
-        <div class="meter-canvas-frame">
-          <canvas id="mixer-meter-canvas" role="img" aria-label="Meter level channel dan master" height="112"></canvas>
-          <div class="flex items-center justify-between gap-2">
-            <p class="meter-canvas-help">LEVEL / PEAK • CH 1–N • MASTER L/R</p>
-            <span id="feedback-warning" role="status" aria-live="polite" class="hidden feedback-warning">RISIKO FEEDBACK • turunkan monitor/AUX</span>
-          </div>
+        <div class="flex min-h-5 items-center justify-end">
+          <span id="feedback-warning" role="status" aria-live="polite" class="hidden feedback-warning">RISIKO FEEDBACK • turunkan monitor/AUX</span>
         </div>
         <div class="overflow-x-auto mixer-strip-scroll">
           <div id="channel-strip-grid" class="channel-strip-grid">
@@ -135,12 +131,19 @@
               <span class="text-[8px] text-red-400">PEAK</span>
               <span>R</span>
             </div>
-            <p class="text-[9px] text-center text-zinc-400">Meter gabungan di atas strip</p>
+            <div class="flex items-stretch justify-center gap-1.5 sm:gap-2 h-[260px] sm:h-[300px] w-full max-w-[116px] bg-zinc-950/90 rounded-xl p-1.5 border border-zinc-800/80 shadow-inner" role="img" aria-label="Master stereo VU meter">
+              <div id="vu-left" class="flex flex-col-reverse justify-between gap-[2px] w-2.5 sm:w-3" aria-label="Master left level"></div>
+              <div class="flex flex-col justify-between text-[9px] font-mono-tech text-zinc-500 py-0.5 select-none text-center" aria-hidden="true">
+                <span>0</span><span>-3</span><span>-6</span><span>-10</span><span>-15</span><span>-20</span><span>-30</span><span>-40</span>
+              </div>
+              <div id="vu-right" class="flex flex-col-reverse justify-between gap-[2px] w-2.5 sm:w-3" aria-label="Master right level"></div>
+            </div>
           </div>
 
           <div id="fader-box-master" class="mt-2"></div>
         </div>
           </div>
+        <canvas id="mixer-meter-canvas" class="channel-meter-overlay" role="img" aria-label="Level meter tiap channel di samping fader" height="1"></canvas>
         </div>
       </div>
 
@@ -627,15 +630,15 @@
     <section id="view-rear" class="hidden space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 bg-[#14161b] border border-zinc-800 rounded-2xl p-2.5 sm:p-3">
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="toggleCableMode()" id="btn-cable-mode"
-            class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-black text-xs font-black tracking-wide shadow-md shadow-amber-500/20" type="button">
-            KABEL
+          <button onclick="toggleCableMode()" id="btn-cable-mode" aria-pressed="false"
+            class="px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-200 transition" type="button">
+            MODE KABEL
           </button>
-          <button onclick="disconnectAllCables()"
+          <button onclick="disconnectAllCables()" id="btn-disconnect-cables" disabled
             class="px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-red-950/70 border border-zinc-700 text-xs font-extrabold text-zinc-200 transition" type="button">
             LEPAS SEMUA (<span id="cable-count">6</span>)
           </button>
-          <button onclick="restoreDefaultCables()"
+          <button onclick="restoreDefaultCables()" id="btn-default-cables" aria-label="Pulihkan routing default"
             class="px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-amber-400 transition" type="button">
             DEFAULT
           </button>
@@ -654,8 +657,8 @@
         </div>
       </div>
 
-      <div id="rear-banner-msg" title="Tap atau drag antar jack untuk menyambung kabel. Klik kabel atau konektor untuk melepas." class="text-center text-[11px] font-mono-tech text-amber-300 bg-zinc-950/90 border border-zinc-800 rounded-xl py-1.5 px-3">
-        PATCHBAY • READY
+      <div id="rear-banner-msg" title="Mode kabel lanjutan menampilkan koneksi. Tap atau drag antar jack untuk menyambung; klik jack berkabel untuk melepas." class="text-center text-[11px] font-mono-tech text-amber-300 bg-zinc-950/90 border border-zinc-800 rounded-xl py-1.5 px-3">
+        ROUTING DEFAULT AKTIF • MODE KABEL LANJUTAN NONAKTIF
       </div>
 
       <div class="overflow-x-auto rounded-2xl rack-chassis-frame">
@@ -690,22 +693,9 @@
                 <div class="grid grid-cols-12 gap-3 items-center px-5 py-1">
                   <div class="col-span-5 py-1">
                     <div class="text-[10px] font-extrabold tracking-wider text-white text-center mb-2">
-                      AUDIO SOURCE PLAYBACK
+                      CHANNEL SOURCE OUTPUTS
                     </div>
-                    <div class="flex justify-around items-center">
-                      <div class="flex flex-col items-center gap-1">
-                        <div class="hw-trs-jack" data-jack="src_ch1" data-label="AUDIO SOURCE CH 1" onpointerdown="handleJackPointerDown(event, 'src_ch1')">
-                          <div class="hw-trs-washer"></div><div class="hw-trs-hex"></div><div class="hw-trs-bore"></div>
-                        </div>
-                        <span class="text-[10px] font-mono-tech font-bold text-slate-200">CH 1</span>
-                      </div>
-                      <div class="flex flex-col items-center gap-1">
-                        <div class="hw-trs-jack" data-jack="src_ch2" data-label="AUDIO SOURCE CH 2" onpointerdown="handleJackPointerDown(event, 'src_ch2')">
-                          <div class="hw-trs-washer"></div><div class="hw-trs-hex"></div><div class="hw-trs-bore"></div>
-                        </div>
-                        <span class="text-[10px] font-mono-tech font-bold text-slate-200">CH 2</span>
-                      </div>
-                    </div>
+                    <div id="rear-source-channel-jacks" class="grid grid-cols-4 sm:grid-cols-6 gap-x-1 gap-y-2"></div>
                   </div>
 
                   <div class="col-span-5 py-1">
@@ -803,6 +793,10 @@
                           <span class="text-[7.5px] font-mono-tech text-purple-300">INS 2 RTN</span>
                         </div>
                       </div>
+                    </div>
+                    <div id="rear-extra-line-inputs" class="border-t border-slate-700/50 pt-2">
+                      <div id="rear-extra-line-heading" class="text-[8px] font-extrabold text-amber-400 text-center tracking-wider mb-1">ADDITIONAL CHANNEL LINE IN</div>
+                      <div id="rear-extra-line-jacks" class="grid grid-cols-4 sm:grid-cols-6 gap-x-1 gap-y-2"></div>
                     </div>
                   </div>
 

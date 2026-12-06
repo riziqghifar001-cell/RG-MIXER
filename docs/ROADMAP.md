@@ -75,7 +75,10 @@ Keputusan proyek:
 
 - [x] Tambahkan knob berputar 270°, fader/skala, tekstur panel, panel belakang patchbay, status limiter/clip/feedback, dan layout responsif.
 - [x] Dukung pointer/touch/keyboard, aria slider/status, tombol channel minimal 44 px, dan target sentuh pada kontrol penting.
-- [x] Render channel dari template; gabungkan meter channel/master di satu canvas.
+- [x] Render channel dari template; tempatkan level meter tiap channel di sisi kiri fader melalui satu canvas overlay, dengan rail bersegmen dan posisi yang mengikuti scroll/resize.
+- [x] Pertahankan VU master stereo L/R 24 segmen dengan skala -40..0 dB di strip master.
+- [x] Validasi 24 channel: satu canvas, seluruh 24 fader/strip ter-render, meter channel terakhir tetap sejajar setelah scroll horizontal, dan tanpa page error.
+- [x] Generate source output dan mixer line input panel belakang sesuai jumlah channel; browser memverifikasi konfigurasi 8 dan 24 channel, kabel default tersembunyi sampai mode patch lanjutan diaktifkan, serta render kabel patch.
 - [ ] Verifikasi tampilan/operasi pada perangkat nyata lebar 320/375 px, tablet, dan desktop; cocokkan label/visual dengan referensi primer.
 
 ## Fase G — Performa dan QA [x]
@@ -84,6 +87,7 @@ Keputusan proyek:
 - [x] Uji browser standby: tanpa page errors; panic mute toggle; render 24 channel/24 kartu routing/AUX 3; pulihkan preferensi channel setelah tes.
 - [x] Pastikan latency hint `interactive`, AudioWorklet untuk DSP berkelanjutan, fallback native, dan parameter/audio buffers tanpa alokasi per-sampel.
 - [x] Validasi akhir: `node tests/run-tests.js` lulus untuk seluruh syntax dan empat tes DSP; browser standby 8 channel bebas page error.
+- [x] Audit browser 2026-12-06: standby 8 channel bebas page error; panic mute aktif/lepas dan perpindahan tab Mixer/Rack lulus; mode 24 channel merender 24 strip serta 24 kartu routing, lalu preferensi dipulihkan ke 8 channel. Satu console warning tersisa: Tailwind CDN masih digunakan pada mode development/standalone.
 - [ ] Ukur latency, CPU, sample rate/buffer, perilaku fallback dan dropout pada desktop/HP; target awal <20 ms pada 48 kHz/128 frame jika perangkat mengizinkan.
 - [ ] Uji sinyal nyata untuk limiter/panic, bypass A/B, overload/feedback; lakukan stress semua FX dan sesi panjang berjam-jam.
 - [ ] Uji driver scan, FFT, `setSinkId`, input file, pergantian perangkat, AudioWorklet/fallback lintas-browser secara manual.

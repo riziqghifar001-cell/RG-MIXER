@@ -11,6 +11,23 @@
     }
     const CHANNEL_COUNT = savedChannelCount;
     const CHANNEL_IDS = Array.from({ length: CHANNEL_COUNT }, (_, index) => index + 1);
+    function createDefaultCables() {
+      return CHANNEL_IDS.map(ch => ({
+        from: `src_ch${ch}`,
+        to: `mix_line${ch}`,
+        color: '#f59e0b'
+      })).concat([
+        { from: 'mix_ins1_send', to: 'eqx_a_in', color: '#38bdf8' },
+        { from: 'eqx_a_out', to: 'mix_ins1_ret', color: '#a855f7' },
+        { from: 'mix_ins2_send', to: 'eqx_b_in', color: '#38bdf8' },
+        { from: 'eqx_b_out', to: 'mix_ins2_ret', color: '#a855f7' },
+        { from: 'mix_aux1_out', to: 'spx_in', color: '#fb7185' },
+        { from: 'spx_out_l', to: 'mix_ret_l', color: '#2dd4bf' },
+        { from: 'spx_out_r', to: 'mix_ret_r', color: '#2dd4bf' },
+        { from: 'mix_out_l', to: 'sys_in_l', color: '#22c55e' },
+        { from: 'mix_out_r', to: 'sys_in_r', color: '#22c55e' }
+      ]);
+    }
     const CHANNEL_SOURCES = [
       { id: 'none', label: 'Off', icon: '⏻' },
       { id: 'internal', label: 'Synth', icon: '🎵' },
@@ -57,6 +74,7 @@
       selectedJack: null,
       focusedTarget: 'ch1',
       rearZoom: 1,
+      patchCableMode: false,
       hardwareDevices: {
         inputs: [],
         outputs: []
@@ -69,19 +87,7 @@
         a: { scale: 12, hpf30: false, levelDb: 0, bands: new Array(DN360_FREQS.length).fill(0) },
         b: { scale: 12, hpf30: false, levelDb: 0, bands: new Array(DN360_FREQS.length).fill(0) }
       },
-      cables: [
-        { from: 'src_ch1', to: 'mix_line1', color: '#f59e0b' },
-        { from: 'src_ch2', to: 'mix_line2', color: '#f59e0b' },
-        { from: 'mix_ins1_send', to: 'eqx_a_in', color: '#38bdf8' },
-        { from: 'eqx_a_out', to: 'mix_ins1_ret', color: '#a855f7' },
-        { from: 'mix_ins2_send', to: 'eqx_b_in', color: '#38bdf8' },
-        { from: 'eqx_b_out', to: 'mix_ins2_ret', color: '#a855f7' },
-        { from: 'mix_aux1_out', to: 'spx_in', color: '#fb7185' },
-        { from: 'spx_out_l', to: 'mix_ret_l', color: '#2dd4bf' },
-        { from: 'spx_out_r', to: 'mix_ret_r', color: '#2dd4bf' },
-        { from: 'mix_out_l', to: 'sys_in_l', color: '#22c55e' },
-        { from: 'mix_out_r', to: 'sys_in_r', color: '#22c55e' }
-      ],
+      cables: createDefaultCables(),
       channels: CHANNEL_IDS.reduce((channels, ch) => {
         channels[ch] = createChannelState(ch);
         return channels;
@@ -159,6 +165,7 @@
       const grid = document.getElementById('channel-strip-grid');
       grid.style.setProperty('--mixer-strip-width', `${180 * mixerStripZoom}px`);
       document.getElementById('mixer-zoom-value').textContent = `${Math.round(mixerStripZoom * 100)}%`;
+      updateChannelMeterGeometry();
     }
 
     function setChannelCount(value) {
@@ -228,6 +235,9 @@
       document.getElementById('mixer-console-model').textContent = `MC2404 II • ${CHANNEL_COUNT} CHANNEL`;
       renderChannelStrips();
       createInputRoutingUI();
+      renderRearChannelJacks();
+      updatePatchCableModeUI();
+      renderPatchCables();
 
       CHANNEL_IDS.forEach(ch => {
         const container = document.getElementById(`knobs-ch${ch}`);
@@ -256,6 +266,22 @@
           applyMasterGain();
         })
       );
+
+      ['vu-left', 'vu-right'].forEach(id => {
+        const column = document.getElementById(id);
+        column.innerHTML = '';
+        for (let index = 0; index < 24; index++) {
+          const segment = document.createElement('div');
+          segment.className = 'vu-seg flex-1 rounded-[2px] bg-zinc-900 transition-colors duration-75';
+          column.appendChild(segment);
+        }
+      });
+      updateChannelMeterGeometry();
+      requestAnimationFrame(updateChannelMeterGeometry);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(updateChannelMeterGeometry);
+      }
+      window.addEventListener('resize', updateChannelMeterGeometry);
 
       initOutboardRackUI();
       renderSourceLists();
@@ -2235,14 +2261,10 @@
     let activeDragPatch = null;
 
     const JACK_DEFS = {
-      src_ch1:       { dir: 'out', unit: 'pwr-unit1', label: 'AUDIO SOURCE CH 1' },
-      src_ch2:       { dir: 'out', unit: 'pwr-unit1', label: 'AUDIO SOURCE CH 2' },
       sys_in_l:      { dir: 'in',  unit: 'pwr-unit1', label: 'INPUT AUDIO SISTEM L' },
       sys_in_r:      { dir: 'in',  unit: 'pwr-unit1', label: 'INPUT AUDIO SISTEM R' },
-      mix_line1:     { dir: 'in',  unit: 'pwr-unit2', label: 'MIXER CH 1 LINE IN' },
       mix_ins1_send: { dir: 'out', unit: 'pwr-unit2', label: 'MIXER CH 1 INSERT SEND' },
       mix_ins1_ret:  { dir: 'in',  unit: 'pwr-unit2', label: 'MIXER CH 1 INSERT RETURN' },
-      mix_line2:     { dir: 'in',  unit: 'pwr-unit2', label: 'MIXER CH 2 LINE IN' },
       mix_ins2_send: { dir: 'out', unit: 'pwr-unit2', label: 'MIXER CH 2 INSERT SEND' },
       mix_ins2_ret:  { dir: 'in',  unit: 'pwr-unit2', label: 'MIXER CH 2 INSERT RETURN' },
       mix_aux1_out:  { dir: 'out', unit: 'pwr-unit2', label: 'MIXER AUX 1 OUTPUT' },
@@ -2263,6 +2285,38 @@
       spx_out_l:     { dir: 'out', unit: null,        label: 'SPX990 OUT L' },
       spx_out_r:     { dir: 'out', unit: null,        label: 'SPX990 OUT R' }
     };
+
+    CHANNEL_IDS.forEach(ch => {
+      JACK_DEFS[`src_ch${ch}`] = { dir: 'out', unit: 'pwr-unit1', label: `AUDIO SOURCE CH ${ch}` };
+      JACK_DEFS[`mix_line${ch}`] = { dir: 'in', unit: 'pwr-unit2', label: `MIXER CH ${ch} LINE IN` };
+    });
+
+    function renderRearChannelJacks() {
+      const sourceContainer = document.getElementById('rear-source-channel-jacks');
+      const extraLineContainer = document.getElementById('rear-extra-line-jacks');
+      const extraLineHeading = document.getElementById('rear-extra-line-heading');
+      if (!sourceContainer || !extraLineContainer || !extraLineHeading) return;
+
+      sourceContainer.innerHTML = CHANNEL_IDS.map(ch => `
+        <div class="flex flex-col items-center gap-1">
+          <div class="hw-trs-jack" data-jack="src_ch${ch}" data-label="AUDIO SOURCE CH ${ch}" onpointerdown="handleJackPointerDown(event, 'src_ch${ch}')">
+            <div class="hw-trs-washer"></div><div class="hw-trs-hex"></div><div class="hw-trs-bore"></div>
+          </div>
+          <span class="text-[10px] font-mono-tech font-bold text-slate-200">CH ${ch}</span>
+        </div>
+      `).join('');
+
+      const additionalChannels = CHANNEL_IDS.filter(ch => ch > 2);
+      extraLineHeading.textContent = `CHANNEL ${additionalChannels[0]}-${CHANNEL_COUNT} LINE INPUTS`;
+      extraLineContainer.innerHTML = additionalChannels.map(ch => `
+        <div class="flex flex-col items-center gap-0.5">
+          <div class="hw-trs-jack" data-jack="mix_line${ch}" data-label="MIXER CH ${ch} LINE IN" onpointerdown="handleJackPointerDown(event, 'mix_line${ch}')">
+            <div class="hw-trs-washer"></div><div class="hw-trs-hex"></div><div class="hw-trs-bore"></div>
+          </div>
+          <span class="text-[7.5px] font-mono-tech text-slate-200">LINE ${ch}</span>
+        </div>
+      `).join('');
+    }
 
     function hasCable(a, b) {
       return state.cables.some(c => (c.from === a && c.to === b) || (c.from === b && c.to === a));
@@ -2294,9 +2348,27 @@
     }
 
     function toggleCableMode() {
+      state.patchCableMode = !state.patchCableMode;
       clearJackSelections();
-      setRearBanner('Mode KABEL aktif: Tap atau tarik kabel dari satu jack ke jack tujuan.');
-      showToast('Mode Kabel Patch aktif');
+      updatePatchCableModeUI();
+      renderPatchCables();
+      setRearBanner(state.patchCableMode
+        ? 'Mode kabel aktif: tap atau tarik kabel dari satu jack ke jack tujuan.'
+        : 'Routing default aktif. Mode kabel lanjutan dinonaktifkan.');
+      showToast(state.patchCableMode ? 'Mode kabel lanjutan aktif' : 'Mode kabel lanjutan nonaktif');
+    }
+
+    function updatePatchCableModeUI() {
+      const modeButton = document.getElementById('btn-cable-mode');
+      const disconnectButton = document.getElementById('btn-disconnect-cables');
+      if (!modeButton || !disconnectButton) return;
+
+      modeButton.textContent = state.patchCableMode ? 'KABEL AKTIF' : 'MODE KABEL';
+      modeButton.setAttribute('aria-pressed', String(state.patchCableMode));
+      modeButton.className = state.patchCableMode
+        ? 'px-3.5 py-1.5 rounded-xl bg-amber-500 text-black text-xs font-black tracking-wide shadow-md shadow-amber-500/20'
+        : 'px-3.5 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-200 transition';
+      disconnectButton.disabled = !state.patchCableMode;
     }
 
     function setRearZoom(scale) {
@@ -2328,6 +2400,11 @@
     function handleJackPointerDown(e, jackId) {
       e.preventDefault();
       e.stopPropagation();
+      if (!state.patchCableMode) {
+        setRearBanner('Aktifkan MODE KABEL untuk mengubah koneksi patch.');
+        showToast('Mode kabel lanjutan belum aktif');
+        return;
+      }
 
       const container = document.getElementById('patchbay-container');
       const el = document.querySelector(`[data-jack="${jackId}"]`);
@@ -2391,6 +2468,7 @@
     }
 
     function connectOrToggleJacks(jackA, jackB) {
+      if (!state.patchCableMode) return;
       const defA = JACK_DEFS[jackA] || { dir: 'io', label: jackA };
       const defB = JACK_DEFS[jackB] || { dir: 'io', label: jackB };
       const labelA = defA.label;
@@ -2454,6 +2532,13 @@
 
     function handleJackClick(jackId) {
       const label = (JACK_DEFS[jackId] || {}).label || jackId;
+      const occupiedCableIndex = state.cables.findIndex(cable =>
+        cable.from === jackId || cable.to === jackId
+      );
+      if (occupiedCableIndex >= 0) {
+        removeCableByIndex(occupiedCableIndex);
+        return;
+      }
 
       if (!state.selectedJack) {
         state.selectedJack = jackId;
@@ -2475,6 +2560,7 @@
     }
 
     function disconnectAllCables() {
+      if (!state.patchCableMode) return;
       state.cables = [];
       clearJackSelections();
       renderPatchCables();
@@ -2484,23 +2570,11 @@
     }
 
     function restoreDefaultCables() {
-      state.cables = [
-        { from: 'src_ch1', to: 'mix_line1', color: '#f59e0b' },
-        { from: 'src_ch2', to: 'mix_line2', color: '#f59e0b' },
-        { from: 'mix_ins1_send', to: 'eqx_a_in', color: '#38bdf8' },
-        { from: 'eqx_a_out', to: 'mix_ins1_ret', color: '#a855f7' },
-        { from: 'mix_ins2_send', to: 'eqx_b_in', color: '#38bdf8' },
-        { from: 'eqx_b_out', to: 'mix_ins2_ret', color: '#a855f7' },
-        { from: 'mix_aux1_out', to: 'spx_in', color: '#fb7185' },
-        { from: 'spx_out_l', to: 'mix_ret_l', color: '#2dd4bf' },
-        { from: 'spx_out_r', to: 'mix_ret_r', color: '#2dd4bf' },
-        { from: 'mix_out_l', to: 'sys_in_l', color: '#22c55e' },
-        { from: 'mix_out_r', to: 'sys_in_r', color: '#22c55e' }
-      ];
+      state.cables = createDefaultCables();
       clearJackSelections();
       renderPatchCables();
       recomputeAudioRouting();
-      setRearBanner('Default routing studio terpasang (11 kabel — Insert A/B, AUX 1, Stereo Return, Main Out)');
+      setRearBanner(`Default routing studio terpasang (${state.cables.length} kabel — semua channel, Insert A/B, AUX 1, Stereo Return, Main Out)`);
       showToast('Default routing studio terpasang');
     }
 
@@ -2509,10 +2583,18 @@
       const svg = document.getElementById('patch-svg');
       document.getElementById('cable-count').textContent = state.cables.length;
 
-      if (!container || container.offsetParent === null) return;
+      if (!svg) return;
+      if (!state.patchCableMode || !container || container.offsetParent === null) {
+        svg.innerHTML = '';
+        return;
+      }
       const baseRect = container.getBoundingClientRect();
       const scaleX = baseRect.width / (container.offsetWidth || 1);
       const scaleY = baseRect.height / (container.offsetHeight || 1);
+      const cableScale = state.cables.length > 20 ? 0.72 : 1;
+      const shadowWidth = 9 * cableScale;
+      const cableWidth = 6.5 * cableScale;
+      const highlightWidth = 1.8 * cableScale;
 
       let paths = '';
       state.cables.forEach((cable, index) => {
@@ -2530,13 +2612,13 @@
         const cy2 = y2 + sag;
 
         paths += `
-          <g class="pointer-events-auto cursor-pointer" onclick="removeCableByIndex(${index})">
+          <g>
             <path d="M ${x1} ${y1 + 7} C ${x1} ${cy1 + 9}, ${x2} ${cy2 + 9}, ${x2} ${y2 + 7}"
-                  fill="none" stroke="rgba(0,0,0,0.85)" stroke-width="9" stroke-linecap="round" />
+                  fill="none" stroke="rgba(0,0,0,0.75)" stroke-width="${shadowWidth}" stroke-linecap="round" />
             <path d="M ${x1} ${y1} C ${x1} ${cy1}, ${x2} ${cy2}, ${x2} ${y2}"
-                  fill="none" stroke="${cable.color}" stroke-width="6.5" stroke-linecap="round" />
+                  fill="none" stroke="${cable.color}" stroke-width="${cableWidth}" stroke-linecap="round" />
             <path d="M ${x1} ${y1 - 1.4} C ${x1} ${cy1 - 1.4}, ${x2} ${cy2 - 1.4}, ${x2} ${y2 - 1.4}"
-                  fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.8" stroke-linecap="round" />
+                  fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="${highlightWidth}" stroke-linecap="round" />
             <!-- Plug 1 masuk pas ke bore 21px (r=9.5) -->
             <circle cx="${x1}" cy="${y1}" r="9.5" fill="#18181b" stroke="#71717a" stroke-width="1.2" />
             <circle cx="${x1}" cy="${y1}" r="7.2" fill="${cable.color}" stroke="#09090b" stroke-width="1.2" />
@@ -2635,11 +2717,6 @@
       // 3. Jalur internal Mixer (aktif saat MIXER PWR ON)
       if (mixerPowerOn) {
         CHANNEL_IDS.forEach(ch => dsp.ch[ch].chAnalyser.connect(dsp.masterGain));
-        if (sourcePowerOn) {
-          CHANNEL_IDS.filter(ch => ch > 2).forEach(ch => {
-            dsp.ch[ch].inputBus.connect(dsp.ch[ch].lineInBus);
-          });
-        }
 
         // Stereo Aux Return (Mono-normalled jika hanya RET L yang dicolok)
         const retLConnected = isJackOccupied('mix_ret_l');
@@ -2658,7 +2735,7 @@
         }
       }
 
-      // DN360 insert remains on channels 1-2; all other strips are hardwired.
+      // DN360 inserts remain on channels 1-2; all strips receive input through their line jacks.
       CHANNEL_IDS.forEach(ch => {
         const c = dsp.ch[ch];
         if (ch <= 2) {
@@ -2683,9 +2760,11 @@
       }
 
       // 5. Peta Node Audio untuk setiap Jack di Panel Belakang
-      const outMap = {
-        src_ch1:       sourcePowerOn ? dsp.ch[1].inputBus : null,
-        src_ch2:       sourcePowerOn ? dsp.ch[2].inputBus : null,
+      const outMap = {};
+      CHANNEL_IDS.forEach(ch => {
+        outMap[`src_ch${ch}`] = sourcePowerOn ? dsp.ch[ch].inputBus : null;
+      });
+      Object.assign(outMap, {
         mix_ins1_send: mixerPowerOn  ? dsp.ch[1].trimGain : null,
         mix_ins2_send: mixerPowerOn  ? dsp.ch[2].trimGain : null,
         mix_aux1_out:  mixerPowerOn  ? dsp.aux1OutBus : null,
@@ -2698,11 +2777,13 @@
         dbx_out:       dsp.compMakeupGain,
         spx_out_l:     dsp.spxOutL,
         spx_out_r:     dsp.spxOutR
-      };
+      });
 
-      const inMap = {
-        mix_line1:    dsp.ch[1].lineInBus,
-        mix_line2:    dsp.ch[2].lineInBus,
+      const inMap = {};
+      CHANNEL_IDS.forEach(ch => {
+        inMap[`mix_line${ch}`] = dsp.ch[ch].lineInBus;
+      });
+      Object.assign(inMap, {
         mix_ins1_ret: dsp.ch[1].insRetBus,
         mix_ins2_ret: dsp.ch[2].insRetBus,
         mix_ret_l:    dsp.retInL,
@@ -2714,10 +2795,9 @@
         spx_in_r:     dsp.spxInR,
         sys_in_l:     dsp.sysInL,
         sys_in_r:     dsp.sysInR
-      };
+      });
 
-      let ch1HasSignal = false;
-      let ch2HasSignal = false;
+      const connectedLineChannels = new Set();
 
       state.cables.forEach(cable => {
         const defFrom = JACK_DEFS[cable.from];
@@ -2728,12 +2808,13 @@
         const dstNode = inMap[inId];
         if (!srcNode || !dstNode) return;
 
-        if (inId === 'mix_line1') ch1HasSignal = true;
-        if (inId === 'mix_line2') ch2HasSignal = true;
+        const lineChannel = inId.startsWith('mix_line') ? Number(inId.slice(8)) : 0;
+        const isMixerLineInput = CHANNEL_IDS.includes(lineChannel);
+        if (isMixerLineInput) connectedLineChannels.add(lineChannel);
 
         // Sisipkan micro-delay 1ms jika Aux Out dikirim balik ke jalur Mixer agar bebas siklus zero-delay WebAudio
         const isFeedbackPotential = ['mix_aux1_out', 'mix_aux2_out', 'mix_aux3_out'].includes(outId) &&
-          ['mix_line1', 'mix_line2', 'mix_ins1_ret', 'mix_ins2_ret', 'mix_ret_l', 'mix_ret_r'].includes(inId);
+          (isMixerLineInput || ['mix_ins1_ret', 'mix_ins2_ret', 'mix_ret_l', 'mix_ret_r'].includes(inId));
 
         if (isFeedbackPotential) {
           const guardDelay = audioCtx.createDelay(0.05);
@@ -2746,8 +2827,7 @@
       });
 
       CHANNEL_IDS.forEach(ch => {
-        const hasInput = ch === 1 ? ch1HasSignal : ch === 2 ? ch2HasSignal : sourcePowerOn && state.channels[ch].source !== 'none';
-        dsp.ch[ch].zqPatched = mixerPowerOn && hasInput;
+        dsp.ch[ch].zqPatched = mixerPowerOn && connectedLineChannels.has(ch);
       });
     }
 
@@ -3061,6 +3141,26 @@
 
     const channelMeterBuffer = new Float32Array(128);
     const channelMeterLevels = new Float32Array(CHANNEL_COUNT);
+    let channelMeterGeometry = [];
+    function updateChannelMeterGeometry() {
+      const canvas = document.getElementById('mixer-meter-canvas');
+      const viewport = canvas && canvas.parentElement;
+      if (!canvas || !viewport) return;
+      const scrollLeft = viewport.scrollLeft;
+      if (canvas.style.left !== `${scrollLeft}px`) canvas.style.left = `${scrollLeft}px`;
+      const canvasRect = canvas.getBoundingClientRect();
+      channelMeterGeometry = CHANNEL_IDS.map(ch => {
+        const fader = document.querySelector(`#fader-box-${ch} .m32-fader-well`);
+        if (!fader) return null;
+        const rect = fader.getBoundingClientRect();
+        return {
+          x: rect.left - canvasRect.left + scrollLeft - 16,
+          y: rect.top - canvasRect.top,
+          height: rect.height
+        };
+      });
+    }
+
     function updateChannelMeters() {
       const live = audioCtx && audioCtx.state === 'running';
       CHANNEL_IDS.forEach((ch, index) => {
@@ -3087,10 +3187,15 @@
 
     function drawMixerMeterCanvas() {
       const canvas = document.getElementById('mixer-meter-canvas');
-      if (!canvas) return;
+      const viewport = canvas && canvas.parentElement;
+      const grid = document.getElementById('channel-strip-grid');
+      if (!canvas || !viewport || !grid) return;
+      const scrollLeft = viewport.scrollLeft;
+      if (canvas.style.left !== `${scrollLeft}px`) canvas.style.left = `${scrollLeft}px`;
       const dpr = window.devicePixelRatio || 1;
-      const width = Math.max(240, canvas.clientWidth);
-      const height = Math.max(80, canvas.clientHeight);
+      const width = Math.max(1, viewport.clientWidth);
+      const height = Math.max(1, grid.offsetHeight);
+      if (canvas.style.height !== `${height}px`) canvas.style.height = `${height}px`;
       if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
@@ -3099,40 +3204,36 @@
       if (!context) return;
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       context.clearRect(0, 0, width, height);
-      context.fillStyle = '#090b0e';
-      context.fillRect(0, 0, width, height);
-
-      const channelWidth = width / CHANNEL_COUNT;
-      const barY = 29;
-      const barHeight = 24;
+      const segmentCount = 24;
+      const segmentGap = 2;
+      const meterWidth = 12;
+      const meterInset = 2;
       CHANNEL_IDS.forEach((ch, index) => {
-        const x = index * channelWidth;
+        const geometry = channelMeterGeometry[index];
+        if (!geometry) return;
+        const x = geometry.x - scrollLeft;
+        if (x + meterWidth < 0 || x > width) return;
+        const segmentHeight = (geometry.height - meterInset * 2 - segmentGap * (segmentCount - 1)) / segmentCount;
+        const y = geometry.y;
         const db = channelMeterLevels[index];
-        const fraction = Math.max(0, Math.min(1, (db + 60) / 60));
-        context.fillStyle = 'rgba(255,255,255,0.08)';
-        context.fillRect(x + 2, barY, Math.max(2, channelWidth - 4), barHeight);
-        context.fillStyle = db > -3 ? '#ef4444' : db > -10 ? '#facc15' : '#22c55e';
-        context.fillRect(x + 2, barY + barHeight * (1 - fraction), Math.max(2, channelWidth - 4), barHeight * fraction);
-        context.fillStyle = '#d4d4d8';
-        context.font = `${Math.max(7, Math.min(10, channelWidth * 0.28))}px monospace`;
-        context.textAlign = 'center';
-        context.fillText(String(ch), x + channelWidth / 2, 20);
-      });
-
-      context.fillStyle = '#a1a1aa';
-      context.font = '9px monospace';
-      context.textAlign = 'left';
-      context.fillText('MASTER L', 4, 69);
-      context.fillText('MASTER R', 4, 89);
-      const masterLeft = Math.max(0, Math.min(1, ((dsp.masterPeakDbL || -72) + 60) / 60));
-      const masterRight = Math.max(0, Math.min(1, ((dsp.masterPeakDbR || -72) + 60) / 60));
-      const masterX = 64;
-      const masterWidth = Math.max(0, width - masterX - 6);
-      [[masterLeft, 61], [masterRight, 81]].forEach(([fraction, y]) => {
-        context.fillStyle = 'rgba(255,255,255,0.08)';
-        context.fillRect(masterX, y, masterWidth, 10);
-        context.fillStyle = fraction > 0.95 ? '#ef4444' : fraction > 0.83 ? '#facc15' : '#34d399';
-        context.fillRect(masterX, y, masterWidth * fraction, 10);
+        const activeCount = Math.round(Math.max(0, Math.min(1, (db + 40) / 40)) * segmentCount);
+        context.fillStyle = '#090b0e';
+        context.fillRect(x, y, meterWidth, geometry.height);
+        context.strokeStyle = '#52525b';
+        context.lineWidth = 1;
+        context.strokeRect(x + 0.5, y + 0.5, meterWidth - 1, geometry.height - 1);
+        for (let segment = 0; segment < segmentCount; segment++) {
+          const color = segment >= 21
+            ? activeCount > segment ? '#ef4444' : '#450a0a'
+            : segment >= 17
+              ? activeCount > segment ? '#fb923c' : '#431407'
+              : segment >= 13
+                ? activeCount > segment ? '#facc15' : '#422006'
+                : activeCount > segment ? '#22c55e' : '#052e16';
+          const segmentY = y + geometry.height - meterInset - (segment + 1) * segmentHeight - segment * segmentGap;
+          context.fillStyle = color;
+          context.fillRect(x + meterInset, segmentY, meterWidth - meterInset * 2, segmentHeight);
+        }
       });
     }
 
