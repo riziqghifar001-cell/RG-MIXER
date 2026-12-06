@@ -2,7 +2,14 @@
     const DN360_FREQS = RGDN360.frequencies;
     const SPX990_PRESETS = RGSPX990.presets;
 
-    const CHANNEL_COUNT = 8;
+    let savedChannelCount = 8;
+    try {
+      const storedCount = Number(localStorage.getItem('rg-mixer-channel-count'));
+      if ([8, 12, 16, 24].includes(storedCount)) savedChannelCount = storedCount;
+    } catch (error) {
+      console.warn('Jumlah channel tersimpan tidak dapat dibaca:', error);
+    }
+    const CHANNEL_COUNT = savedChannelCount;
     const CHANNEL_IDS = Array.from({ length: CHANNEL_COUNT }, (_, index) => index + 1);
     const CHANNEL_SOURCES = [
       { id: 'none', label: 'Off', icon: '⏻' },
@@ -16,7 +23,9 @@
       return {
         gain: 0, hpfOn: false, hpfFreq: 80, high: 0,
         hiMidFreq: 3000, hiMidGain: 0, loMidFreq: 400, loMidGain: 0,
-        low: 0, aux1: -60, aux2: -60, pan: 0, faderDb: 0,
+        low: 0, aux1: ch === 1 ? -10 : ch === 2 ? -12 : -60,
+        aux2: -60, aux3: -60, auxPre1: false, auxPre2: false, auxPre3: false,
+        pan: 0, faderDb: 0,
         mute: false, solo: false, source: ch <= 2 ? 'internal' : 'none',
         inputDeviceId: 'default',
         sourceLabel: ch === 1 ? 'Synth Loop A' : ch === 2 ? 'Bass Groove B' : 'No input'
@@ -29,6 +38,8 @@
       eqxBypass: false,
       compressorOn: true,
       reverbOn: true,
+      panicMuted: false,
+      talkbackOn: false,
       dbx: {
         threshold: -18,
         ratio: 4,
@@ -63,6 +74,8 @@
         { from: 'src_ch2', to: 'mix_line2', color: '#f59e0b' },
         { from: 'mix_ins1_send', to: 'eqx_a_in', color: '#38bdf8' },
         { from: 'eqx_a_out', to: 'mix_ins1_ret', color: '#a855f7' },
+        { from: 'mix_ins2_send', to: 'eqx_b_in', color: '#38bdf8' },
+        { from: 'eqx_b_out', to: 'mix_ins2_ret', color: '#a855f7' },
         { from: 'mix_aux1_out', to: 'spx_in', color: '#fb7185' },
         { from: 'spx_out_l', to: 'mix_ret_l', color: '#2dd4bf' },
         { from: 'spx_out_r', to: 'mix_ret_r', color: '#2dd4bf' },
@@ -126,9 +139,9 @@
             <button id="hpf-ch${ch}" onclick="toggleChannelHpf(${ch})" class="channel-hpf-btn" type="button" aria-pressed="false">OFF</button>
           </div>
           <div id="knobs-ch${ch}" class="channel-control-sections grid grid-cols-2 gap-y-1 my-1"></div>
-          <div class="channel-meter-wrap flex items-center justify-center gap-1 my-1" aria-label="CH ${ch} level meter">
-            <span class="text-[7px] font-mono-tech text-zinc-500">SIG</span><div id="channel-meter-${ch}" class="channel-meter"></div>
-          </div>
+            <div class="aux-mode-row flex items-center justify-center gap-1 my-1" aria-label="AUX send tap points">
+              ${[1, 2, 3].map(aux => `<button id="aux-mode${aux}-ch${ch}" class="aux-mode-btn" type="button" aria-pressed="false" onclick="toggleAuxPrePost(${ch}, ${aux})">A${aux} POST</button>`).join('')}
+            </div>
           <div class="channel-switches flex items-center justify-center gap-3 my-2">
             <button id="mute-ch${ch}" onclick="toggleMute(${ch})" class="channel-switch mute-switch" type="button" aria-pressed="false">MUTE</button>
             <button id="solo-ch${ch}" onclick="toggleSolo(${ch})" class="channel-switch solo-switch" type="button" aria-pressed="false">PFL</button>
@@ -136,12 +149,6 @@
           <div id="fader-box-${ch}" class="mt-1"></div>
           <div class="channel-panel-mark">YAMAHA • MC2404 II</div>
         `;
-        const meter = strip.querySelector(`#channel-meter-${ch}`);
-        for (let i = 0; i < 12; i++) {
-          const led = document.createElement('span');
-          led.className = 'channel-meter-led';
-          meter.appendChild(led);
-        }
         grid.insertBefore(strip, master);
       });
     }
@@ -152,6 +159,22 @@
       const grid = document.getElementById('channel-strip-grid');
       grid.style.setProperty('--mixer-strip-width', `${180 * mixerStripZoom}px`);
       document.getElementById('mixer-zoom-value').textContent = `${Math.round(mixerStripZoom * 100)}%`;
+    }
+
+    function setChannelCount(value) {
+      const count = Number(value);
+      if (![8, 12, 16, 24].includes(count)) {
+        showToast('Jumlah channel harus 8, 12, 16, atau 24.');
+        return;
+      }
+      try {
+        localStorage.setItem('rg-mixer-channel-count', String(count));
+      } catch (error) {
+        console.error('Gagal menyimpan konfigurasi jumlah channel:', error);
+        showToast('Konfigurasi channel tidak dapat disimpan di browser ini.');
+        return;
+      }
+      location.reload();
     }
 
     function createInputRoutingUI() {
@@ -197,9 +220,12 @@
         { key: 'low',  label: 'LOW',  min: -15, max: 15, defaultVal: 0, unit: ' dB', leftTag: '-15', rightTag: '+15' },
         { key: 'aux1', label: 'AUX 1', min: -60, max: 10, defaultVal: -60, unit: ' dB', leftTag: '-60', rightTag: '+10' },
         { key: 'aux2', label: 'AUX 2', min: -60, max: 10, defaultVal: -60, unit: ' dB', leftTag: '-60', rightTag: '+10' },
+        { key: 'aux3', label: 'AUX 3', min: -60, max: 10, defaultVal: -60, unit: ' dB', leftTag: '-60', rightTag: '+10' },
         { key: 'pan',  label: 'PAN',  min: -1, max: 1, defaultVal: 0, unit: '', leftTag: 'L', rightTag: 'R' }
       ];
 
+      document.getElementById('channel-count-select').value = String(CHANNEL_COUNT);
+      document.getElementById('mixer-console-model').textContent = `MC2404 II • ${CHANNEL_COUNT} CHANNEL`;
       renderChannelStrips();
       createInputRoutingUI();
 
@@ -219,6 +245,7 @@
           })
         );
         updateChannelHpf(ch);
+        updateAuxModeUi(ch);
       });
 
       const masterBox = document.getElementById('fader-box-master');
@@ -229,16 +256,6 @@
           applyMasterGain();
         })
       );
-
-      ['vu-left', 'vu-right'].forEach(id => {
-        const col = document.getElementById(id);
-        col.innerHTML = '';
-        for (let i = 0; i < 24; i++) {
-          const seg = document.createElement('div');
-          seg.className = 'vu-seg flex-1 rounded-[2px] bg-zinc-900 transition-colors duration-75';
-          col.appendChild(seg);
-        }
-      });
 
       initOutboardRackUI();
       renderSourceLists();
@@ -323,9 +340,10 @@
       CHANNEL_IDS.forEach(ch => {
         Object.assign(state.channels[ch], {
           gain: 0, hpfOn: false, hpfFreq: 80, high: 0, hiMidFreq: 3000, hiMidGain: 0,
-          loMidFreq: 400, loMidGain: 0, low: 0, aux1: -60, aux2: -60, pan: 0, faderDb: 0
+          loMidFreq: 400, loMidGain: 0,           low: 0, aux1: -60, aux2: -60, aux3: -60,
+          auxPre1: false, auxPre2: false, auxPre3: false, pan: 0, faderDb: 0
         });
-        ['gain', 'hpfFreq', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'pan'].forEach(k => {
+        ['gain', 'hpfFreq', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'aux3', 'pan'].forEach(k => {
           updateChannelDSPParam(ch, k, state.channels[ch][k]);
         });
         updateChannelHpf(ch);
@@ -342,6 +360,94 @@
     }
 
     function createRotaryKnob(ch, spec, initialVal) {
+      return createCompactRotaryKnob(ch, spec, initialVal);
+    }
+
+    function createCompactRotaryKnob(ch, spec, initialVal) {
+      const wrap = document.createElement('div');
+      wrap.className = ['gain', 'high', 'low', 'pan'].includes(spec.key)
+        ? 'col-span-2 flex flex-col items-center w-full'
+        : 'flex flex-col items-center w-full';
+      const title = document.createElement('span');
+      title.className = 'text-[9px] sm:text-[10px] font-bold tracking-wider text-zinc-400 mb-0.5';
+      title.textContent = spec.label;
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-center gap-1 touch-control';
+      const left = document.createElement('span');
+      left.className = 'text-[8px] font-mono-tech text-zinc-500 w-4 text-right';
+      left.textContent = spec.leftTag;
+      const dial = document.createElement('div');
+      dial.className = 'analog-knob';
+      dial.setAttribute('role', 'slider');
+      dial.setAttribute('tabindex', '0');
+      dial.setAttribute('aria-valuemin', String(spec.min));
+      dial.setAttribute('aria-valuemax', String(spec.max));
+      const right = document.createElement('span');
+      right.className = 'text-[8px] font-mono-tech text-zinc-500 w-4 text-left';
+      right.textContent = spec.rightTag;
+      const readout = document.createElement('span');
+      readout.className = 'text-[9px] sm:text-[10px] font-mono-tech font-bold text-zinc-200 mt-0.5';
+      row.append(left, dial, right);
+      wrap.append(title, row, readout);
+
+      function update(value) {
+        const normalized = (value - spec.min) / (spec.max - spec.min);
+        const angle = -135 + normalized * 270;
+        dial.style.setProperty('--knob-angle', `${angle}deg`);
+        dial.style.setProperty('--knob-progress', `${normalized * 270}deg`);
+        let text;
+        if (spec.key === 'pan') {
+          text = Math.abs(value) < 0.04 ? 'C' : value < 0 ? `L${Math.round(Math.abs(value) * 100)}` : `R${Math.round(value * 100)}`;
+        } else if (spec.key === 'hiMidFreq' || spec.key === 'loMidFreq') {
+          text = value >= 1000 ? `${(value / 1000).toFixed(2)}kHz` : `${Math.round(value)}Hz`;
+        } else if (spec.key.startsWith('aux') && value <= -59) {
+          text = 'OFF';
+        } else {
+          text = `${value > 0 ? '+' : ''}${value.toFixed(1)}${spec.unit}`;
+        }
+        readout.textContent = text;
+        dial.setAttribute('aria-valuenow', String(Number(value.toFixed(2))));
+        dial.setAttribute('aria-valuetext', `${spec.label}: ${text}`);
+        dial.setAttribute('aria-label', `${spec.label}: ${text}`);
+        dial.title = `${spec.label}: ${text} • Double-click untuk reset`;
+      }
+
+      let value = initialVal;
+      let startY = 0;
+      let startValue = initialVal;
+      const setValue = next => {
+        value = Math.max(spec.min, Math.min(spec.max, next));
+        state.channels[ch][spec.key] = value;
+        update(value);
+        updateChannelDSPParam(ch, spec.key, value);
+      };
+      update(value);
+      dial.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        dial.setPointerCapture(event.pointerId);
+        startY = event.clientY;
+        startValue = value;
+      });
+      dial.addEventListener('pointermove', event => {
+        if (!dial.hasPointerCapture(event.pointerId)) return;
+        setValue(startValue + ((startY - event.clientY) / 130) * (spec.max - spec.min));
+      });
+      dial.addEventListener('dblclick', () => setValue(spec.defaultVal));
+      dial.addEventListener('keydown', event => {
+        const step = (spec.max - spec.min) * (event.shiftKey ? 0.1 : 0.01);
+        let next;
+        if (event.key === 'ArrowUp' || event.key === 'ArrowRight') next = value + step;
+        else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') next = value - step;
+        else if (event.key === 'Home') next = spec.min;
+        else if (event.key === 'End') next = spec.max;
+        else return;
+        event.preventDefault();
+        setValue(next);
+      });
+      return wrap;
+    }
+
+    function createLegacyRotaryKnob(ch, spec, initialVal) {
       const wrap = document.createElement('div');
       wrap.className = ['gain', 'high', 'low', 'pan'].includes(spec.key) ? 'col-span-2 flex flex-col items-center w-full' : 'flex flex-col items-center w-full';
 
@@ -1154,6 +1260,12 @@
       document.getElementById('stat-samplerate').textContent = `${(audioCtx.sampleRate / 1000).toFixed(1)} kHz`;
 
       dsp.masterGain = audioCtx.createGain();
+      dsp.limiter = audioCtx.createDynamicsCompressor();
+      dsp.limiter.threshold.value = -1;
+      dsp.limiter.knee.value = 0;
+      dsp.limiter.ratio.value = 20;
+      dsp.limiter.attack.value = 0.001;
+      dsp.limiter.release.value = 0.08;
       const mcWarm = audioCtx.createBiquadFilter();
       mcWarm.type = 'peaking';
       mcWarm.frequency.value = 180;
@@ -1182,7 +1294,7 @@
 
       // dbx 160A Dynamics Compressor + Makeup Gain
       dsp.compressor = audioCtx.createDynamicsCompressor();
-      dsp.compressor.knee.value = state.dbx.overEasy ? 18 : 0;
+      dsp.compressor.knee.value = state.dbx.overEasy ? 20 : 0;
       dsp.compressor.threshold.value = 0; // Unity when off
       dsp.compressor.ratio.value = 1;     // 1:1 when off
       dsp.compressor.attack.value = 0.004;
@@ -1191,21 +1303,11 @@
       dsp.compMakeupGain = audioCtx.createGain();
       dsp.compMakeupGain.gain.value = 1.0;
 
-      // Yamaha SPX990 Multi-FX Bus (Delay / Reverb / Chorus)
+      // Yamaha SPX990 Multi-FX send/return
       dsp.reverbInputGain = audioCtx.createGain();
       dsp.reverbInputGain.gain.value = state.spx.inputLevel;
-      dsp.reverbDelay = audioCtx.createDelay(2.0);
-      dsp.reverbDelay.delayTime.value = SPX990_PRESETS[0].time;
-      dsp.reverbFeedback = audioCtx.createGain();
-      dsp.reverbFeedback.gain.value = SPX990_PRESETS[0].fb;
       dsp.reverbWet = audioCtx.createGain();
       dsp.reverbWet.gain.value = 0.0;
-
-      dsp.reverbInputGain.connect(dsp.reverbDelay);
-      dsp.reverbDelay.connect(dsp.reverbFeedback);
-      dsp.reverbFeedback.connect(dsp.reverbDelay);
-      dsp.reverbDelay.connect(dsp.reverbWet);
-      dsp.reverbWet.connect(dsp.masterGain);
 
       dsp.splitter = audioCtx.createChannelSplitter(2);
       dsp.analyserL = audioCtx.createAnalyser();
@@ -1215,13 +1317,14 @@
       dsp.analyserR.fftSize = 256;
       dsp.analyserSpectrum.fftSize = 2048; dsp.analyserSpectrum.smoothingTimeConstant = 0.72;
 
-      // ZQ_REAR_PATCH_V1: Master, System Output, 2 Aux Buses, Stereo Return & Outboard Patch Nodes
-      dsp.masterGain.connect(mcWarm); mcWarm.connect(mcPres); mcPres.connect(mcAir); mcAir.connect(mcSat); mcSat.connect(dsp.compressor); dsp.mcSat = mcSat;
-      dsp.compressor.connect(dsp.compMakeupGain);
+      // Master processing: modeled console color, dbx dynamics, then a safety limiter.
+      dsp.masterGain.connect(mcWarm); mcWarm.connect(mcPres); mcPres.connect(mcAir); mcAir.connect(mcSat); dsp.mcSat = mcSat;
 
       dsp.masterBusSplitter = audioCtx.createChannelSplitter(2);
       dsp.masterOutL = audioCtx.createGain();
       dsp.masterOutR = audioCtx.createGain();
+      dsp.compMakeupGain.connect(dsp.limiter);
+      dsp.limiter.connect(dsp.masterBusSplitter);
       dsp.masterBusSplitter.connect(dsp.masterOutL, 0);
       dsp.masterBusSplitter.connect(dsp.masterOutR, 1);
 
@@ -1232,12 +1335,23 @@
 
       dsp.aux1OutBus = audioCtx.createGain();
       dsp.aux2OutBus = audioCtx.createGain();
+      dsp.aux3OutBus = audioCtx.createGain();
 
       dsp.retInL = audioCtx.createGain();
       dsp.retInR = audioCtx.createGain();
       dsp.retMerger = audioCtx.createChannelMerger(2);
 
       dsp.dbxInBus = audioCtx.createGain();
+      dsp.mcSat.connect(dsp.dbxInBus);
+      dsp.compressor.connect(dsp.compMakeupGain);
+      dsp.dbxInputAnalyser = audioCtx.createAnalyser();
+      dsp.dbxInputAnalyser.fftSize = 1024;
+      dsp.dbxInputData = new Float32Array(dsp.dbxInputAnalyser.fftSize);
+      dsp.dbxInputMeterMute = audioCtx.createGain();
+      dsp.dbxInputMeterMute.gain.value = 0;
+      dsp.dbxInBus.connect(dsp.dbxInputAnalyser);
+      dsp.dbxInputAnalyser.connect(dsp.dbxInputMeterMute);
+      dsp.dbxInputMeterMute.connect(audioCtx.destination);
 
       dsp.spxInL = audioCtx.createGain();
       dsp.spxInR = audioCtx.createGain();
@@ -1263,31 +1377,41 @@
         c.lineInBus = audioCtx.createGain();
         c.trimGain = audioCtx.createGain();
         c.insRetBus = audioCtx.createGain();
-        c.eqxInBus = audioCtx.createGain();
+        if (ch <= 2) {
+          c.eqxInBus = audioCtx.createGain();
+          c.hpf30 = audioCtx.createBiquadFilter();
+          c.hpf30.type = 'highpass';
+          c.hpf30.frequency.value = 30;
+          c.hpf30.Q.value = 0.707;
 
-        c.hpf30 = audioCtx.createBiquadFilter();
-        c.hpf30.type = 'highpass';
-        c.hpf30.frequency.value = 30;
-        c.hpf30.Q.value = 0.707;
+          c.hpfBypassGain = audioCtx.createGain();
+          c.hpfBypassGain.gain.value = 1;
+          c.hpfActiveGain = audioCtx.createGain();
+          c.hpfActiveGain.gain.value = 0;
+          c.hpfMerge = audioCtx.createGain();
 
-        c.hpfBypassGain = audioCtx.createGain();
-        c.hpfBypassGain.gain.value = 1;
-        c.hpfActiveGain = audioCtx.createGain();
-        c.hpfActiveGain.gain.value = 0;
-        c.hpfMerge = audioCtx.createGain();
+          c.eqxFilters = RGDN360.createBandFilters(audioCtx);
+          c.dnLevelGain = audioCtx.createGain();
+          c.dnLevelGain.gain.value = dbToGain(state.dn360[bankKey].levelDb);
+          c.dnOverloadAnalyser = audioCtx.createAnalyser();
+          c.dnOverloadAnalyser.fftSize = 256;
+          c.dnOverloadMuteGain = audioCtx.createGain();
+          c.dnOverloadMuteGain.gain.value = 0;
+          c.dnLevelGain.connect(c.dnOverloadAnalyser);
+          c.dnOverloadAnalyser.connect(c.dnOverloadMuteGain);
+          c.dnOverloadMuteGain.connect(audioCtx.destination);
 
-        c.eqxFilters = RGDN360.createBandFilters(audioCtx);
-
-        c.dnLevelGain = audioCtx.createGain();
-        c.dnLevelGain.gain.value = dbToGain(state.dn360[bankKey].levelDb);
-
-        c.eqxInBus.connect(c.hpfBypassGain);
-        c.eqxInBus.connect(c.hpf30);
-        c.hpf30.connect(c.hpfActiveGain);
-        c.hpfBypassGain.connect(c.hpfMerge);
-        c.hpfActiveGain.connect(c.hpfMerge);
-        c.hpfMerge.connect(c.eqxFilters[0]);
-        c.eqxFilters[c.eqxFilters.length - 1].connect(c.dnLevelGain);
+          c.eqxInBus.connect(c.hpfBypassGain);
+          c.eqxInBus.connect(c.hpf30);
+          c.hpf30.connect(c.hpfActiveGain);
+          c.hpfBypassGain.connect(c.hpfMerge);
+          c.hpfActiveGain.connect(c.hpfMerge);
+          c.hpfMerge.connect(c.eqxFilters[0]);
+          c.eqxFilters[c.eqxFilters.length - 1].connect(c.dnLevelGain);
+          state.dn360[bankKey].bands.forEach((gain, index) => {
+            RGDN360.setBandGain(audioCtx, c.eqxFilters[index], gain, state.eqxBypass, state.dn360[bankKey].scale);
+          });
+        }
 
         c.eqLow = audioCtx.createBiquadFilter();
         c.eqLow.type = 'lowshelf';
@@ -1306,8 +1430,12 @@
 
         c.panner = audioCtx.createStereoPanner();
         c.faderGain = audioCtx.createGain();
-        c.aux1Gain = audioCtx.createGain();
-        c.aux2Gain = audioCtx.createGain();
+        [1, 2, 3].forEach(index => {
+          c[`aux${index}PreGain`] = audioCtx.createGain();
+          c[`aux${index}PostGain`] = audioCtx.createGain();
+          c[`aux${index}PreGain`].connect(dsp[`aux${index}OutBus`]);
+          c[`aux${index}PostGain`].connect(dsp[`aux${index}OutBus`]);
+        });
         c.chAnalyser = audioCtx.createAnalyser();
         c.chAnalyser.fftSize = 128;
 
@@ -1317,12 +1445,12 @@
         c.eqHigh.connect(c.panner);
         c.panner.connect(c.faderGain);
         c.faderOutGain = audioCtx.createGain(); c.faderOutGain.gain.value = 1; c.pflGain = audioCtx.createGain(); c.pflGain.gain.value = 0; c.faderGain.connect(c.faderOutGain); c.faderOutGain.connect(c.chAnalyser); c.panner.connect(c.pflGain); c.pflGain.connect(c.chAnalyser);
-        c.faderGain.connect(c.aux1Gain);
-        c.faderGain.connect(c.aux2Gain);
-        c.aux1Gain.connect(dsp.aux1OutBus);
-        c.aux2Gain.connect(dsp.aux2OutBus);
+        [1, 2, 3].forEach(index => {
+          c.panner.connect(c[`aux${index}PreGain`]);
+          c.faderGain.connect(c[`aux${index}PostGain`]);
+        });
 
-        ['gain', 'hpfFreq', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'pan'].forEach(k => {
+        ['gain', 'hpfFreq', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'aux3', 'pan'].forEach(k => {
           updateChannelDSPParam(ch, k, state.channels[ch][k]);
         });
         applyChannelGain(ch);
@@ -1332,15 +1460,17 @@
       applySpxParameters();
       applyMasterGain();
       recomputeAudioRouting();
-      try {
-        RGSPX990.install();
-      } catch (error) {
+      RGSPX990.install().catch(error => {
         console.error('SPX990 DSP gagal diinisialisasi:', error);
-        showToast('SPX990 tidak dapat diinisialisasi. DSP mixer tetap aktif.');
-      }
+        showToast(`SPX990 memakai fallback audio: ${error.message || error}`);
+      });
       RGDbx160A.install().catch(error => {
         console.error('dbx 160A AudioWorklet gagal diinisialisasi:', error);
         showToast('dbx 160A memakai compressor Web Audio standar (AudioWorklet tidak tersedia).');
+      });
+      RGMasterLimiter.install().catch(error => {
+        console.error('Master safety limiter AudioWorklet gagal diinisialisasi:', error);
+        showToast(`Limiter master memakai fallback native: ${error.message || error}`);
       });
       if (state.outputSinkId !== 'default') selectOutputSinkDevice(state.outputSinkId);
       if (allowAutoStart || audioCtx.state === 'suspended') updatePowerUI();
@@ -1562,9 +1692,33 @@
       if (key === 'loMidFreq') c.eqLoMid.frequency.setTargetAtTime(val, now, 0.015);
       if (key === 'loMidGain') c.eqLoMid.gain.setTargetAtTime(val, now, 0.015);
       if (key === 'low')  c.eqLow.gain.setTargetAtTime(val, now, 0.015);
-      if (key === 'aux1') c.aux1Gain.gain.setTargetAtTime(dbToGain(val), now, 0.015);
-      if (key === 'aux2') c.aux2Gain.gain.setTargetAtTime(dbToGain(val), now, 0.015);
+      if (key === 'aux1' || key === 'aux2' || key === 'aux3') {
+        const index = Number(key.slice(3));
+        const gain = dbToGain(val);
+        const isPre = !!state.channels[ch][`auxPre${index}`];
+        c[`aux${index}PreGain`].gain.setTargetAtTime(isPre ? gain : 0, now, 0.015);
+        c[`aux${index}PostGain`].gain.setTargetAtTime(isPre ? 0 : gain, now, 0.015);
+      }
       if (key === 'pan')  c.panner.pan.setTargetAtTime(val, now, 0.015);
+    }
+
+    function updateAuxModeUi(ch) {
+      [1, 2, 3].forEach(index => {
+        const pre = !!state.channels[ch][`auxPre${index}`];
+        const button = document.getElementById(`aux-mode${index}-ch${ch}`);
+        if (!button) return;
+        button.textContent = `A${index} ${pre ? 'PRE' : 'POST'}`;
+        button.setAttribute('aria-pressed', String(pre));
+        button.classList.toggle('is-pre', pre);
+      });
+    }
+
+    function toggleAuxPrePost(ch, index) {
+      if (!state.channels[ch] || ![1, 2, 3].includes(index)) return;
+      const key = `auxPre${index}`;
+      state.channels[ch][key] = !state.channels[ch][key];
+      updateAuxModeUi(ch);
+      updateChannelDSPParam(ch, `aux${index}`, state.channels[ch][`aux${index}`]);
     }
 
     function updateChannelHpf(ch) {
@@ -1588,7 +1742,7 @@
       if (!audioCtx) return;
       const anySolo = CHANNEL_IDS.some(channel => state.channels[channel].solo);
       const chState = state.channels[ch];
-      const audible = !chState.mute && (!anySolo || chState.solo);
+      const audible = !state.panicMuted && !chState.mute && (!anySolo || chState.solo);
       const target = audible ? dbToGain(chState.faderDb) : 0;
       dsp.ch[ch].faderGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.015);
       /* ZQ_PEAK_PFL_PATCH: SOLO = PFL (pre-fader, abaikan posisi fader); tanpa SOLO = post-fader */
@@ -1599,14 +1753,67 @@
 
     function applyMasterGain() {
       if (!audioCtx) return;
-      dsp.masterGain.gain.setTargetAtTime(dbToGain(state.master.faderDb), audioCtx.currentTime, 0.015);
+      const target = state.panicMuted ? 0 : dbToGain(state.master.faderDb);
+      dsp.masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.005);
+    }
+
+    function togglePanicMute() {
+      state.panicMuted = !state.panicMuted;
+      const now = audioCtx ? audioCtx.currentTime : 0;
+      if (audioCtx && dsp.outputLevelGain) {
+        dsp.outputLevelGain.gain.setTargetAtTime(state.panicMuted ? 0 : state.outputLevel, now, 0.005);
+      }
+      if (audioCtx) applyMasterGain();
+      CHANNEL_IDS.forEach(applyChannelGain);
+      const button = document.getElementById('btn-panic');
+      button.textContent = state.panicMuted ? 'RELEASE MUTE' : 'PANIC MUTE';
+      button.setAttribute('aria-pressed', String(state.panicMuted));
+      button.classList.toggle('is-muted', state.panicMuted);
+      showToast(state.panicMuted ? 'PANIC MUTE aktif: seluruh output dibisukan.' : 'Panic mute dilepas.');
+    }
+
+    async function toggleTalkback() {
+      if (state.talkbackOn) {
+        if (dsp.talkbackStream) dsp.talkbackStream.getTracks().forEach(track => track.stop());
+        if (dsp.talkbackSource) {
+          try { dsp.talkbackSource.disconnect(); } catch (error) {}
+          dsp.talkbackSource = null;
+        }
+        state.talkbackOn = false;
+        document.getElementById('btn-talkback').setAttribute('aria-pressed', 'false');
+        document.getElementById('btn-talkback').classList.remove('is-active');
+        showToast('Talkback nonaktif.');
+        return;
+      }
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Talkback memerlukan HTTPS atau localhost dan dukungan mikrofon.');
+        }
+        if (!audioCtx) initAudioEngine();
+        if (audioCtx.state !== 'running') await audioCtx.resume();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        const source = audioCtx.createMediaStreamSource(stream);
+        source.connect(dsp.masterGain);
+        dsp.talkbackStream = stream;
+        dsp.talkbackSource = source;
+        state.talkbackOn = true;
+        document.getElementById('btn-talkback').setAttribute('aria-pressed', 'true');
+        document.getElementById('btn-talkback').classList.add('is-active');
+        updatePowerUI();
+        showToast('Talkback aktif. Jaga gain mikrofon dan loudspeaker untuk mencegah feedback.');
+      } catch (error) {
+        console.error('Gagal mengaktifkan talkback:', error);
+        showToast(describeAudioDeviceError(error, 'mikrofon talkback'));
+      }
     }
 
     function setOutputLevel(val) {
       state.outputLevel = val / 100;
       document.getElementById('level-output-val').textContent = `${val}%`;
       if (audioCtx && dsp.outputLevelGain) {
-        dsp.outputLevelGain.gain.setTargetAtTime(state.outputLevel, audioCtx.currentTime, 0.015);
+        dsp.outputLevelGain.gain.setTargetAtTime(state.panicMuted ? 0 : state.outputLevel, audioCtx.currentTime, 0.015);
       }
     }
 
@@ -1659,6 +1866,12 @@
         document.getElementById(`dn360-bot-lbl-${bankKey}-l`).textContent = `-${bankState.scale}`;
         document.getElementById(`dn360-top-lbl-${bankKey}-r`).textContent = `+${bankState.scale}`;
         document.getElementById(`dn360-bot-lbl-${bankKey}-r`).textContent = `-${bankState.scale}`;
+        const scaleSwitch = document.getElementById(`dn360-scale-switch-${bankKey}`);
+        scaleSwitch.setAttribute('aria-pressed', String(bankState.scale === 6));
+        scaleSwitch.setAttribute('aria-label', `DN360 Bank ${bankKey.toUpperCase()} range ±${bankState.scale} dB`);
+        const hpfSwitch = document.getElementById(`dn360-hpf-switch-${bankKey}`);
+        hpfSwitch.setAttribute('aria-pressed', String(bankState.hpf30));
+        hpfSwitch.setAttribute('aria-label', `DN360 Bank ${bankKey.toUpperCase()} 30 Hz high-pass filter ${bankState.hpf30 ? 'on' : 'off'}`);
 
         DN360_FREQS.forEach((freq, idx) => {
           const col = document.createElement('div');
@@ -1704,8 +1917,7 @@
             if (!col.hasPointerCapture(e.pointerId)) return;
             const deltaY = startY - e.clientY;
             const maxScale = bankState.scale;
-            let nextDb = startDb + (deltaY / 36) * maxScale;
-            nextDb = Math.max(-maxScale, Math.min(maxScale, nextDb));
+            const nextDb = RGDN360.clampBandGain(startDb + (deltaY / 36) * maxScale, maxScale);
             bankState.bands[idx] = nextDb;
             updateCapPos(nextDb);
             applyEqxFilter(chNum, idx, nextDb);
@@ -1728,7 +1940,7 @@
             else if (e.key === 'End') next = bankState.scale;
             else return;
             e.preventDefault();
-            next = Math.max(-bankState.scale, Math.min(bankState.scale, next));
+            next = RGDN360.clampBandGain(next, bankState.scale);
             bankState.bands[idx] = next;
             updateCapPos(next);
             applyEqxFilter(chNum, idx, next);
@@ -1807,6 +2019,10 @@
     function toggleDn360Scale(bankKey) {
       const b = state.dn360[bankKey];
       b.scale = b.scale === 12 ? 6 : 12;
+      if (b.scale === 6) {
+        b.bands = b.bands.map(value => RGDN360.clampBandGain(value, b.scale));
+        b.bands.forEach((value, idx) => applyEqxFilter(bankKey === 'a' ? 1 : 2, idx, value));
+      }
       document.getElementById(`dn360-scale-thumb-${bankKey}`).style.marginTop = b.scale === 12 ? '0px' : '8px';
       renderDN360();
     }
@@ -1816,6 +2032,9 @@
       const chNum = bankKey === 'a' ? 1 : 2;
       b.hpf30 = !b.hpf30;
       document.getElementById(`dn360-hpf-thumb-${bankKey}`).style.marginTop = b.hpf30 ? '0px' : '8px';
+      const hpfSwitch = document.getElementById(`dn360-hpf-switch-${bankKey}`);
+      hpfSwitch.setAttribute('aria-pressed', String(b.hpf30));
+      hpfSwitch.setAttribute('aria-label', `DN360 Bank ${bankKey.toUpperCase()} 30 Hz high-pass filter ${b.hpf30 ? 'on' : 'off'}`);
 
       if (audioCtx && dsp.ch[chNum].hpfActiveGain) {
         const now = audioCtx.currentTime;
@@ -1827,7 +2046,8 @@
 
     function applyEqxFilter(ch, bandIdx, val) {
       if (!audioCtx || !dsp.ch[ch].eqxFilters) return;
-      RGDN360.setBandGain(audioCtx, dsp.ch[ch].eqxFilters[bandIdx], val, state.eqxBypass);
+      const bankKey = ch === 1 ? 'a' : 'b';
+      RGDN360.setBandGain(audioCtx, dsp.ch[ch].eqxFilters[bandIdx], val, state.eqxBypass, state.dn360[bankKey].scale);
     }
 
     function toggleEqxBypass() {
@@ -1865,9 +2085,9 @@
       if (!audioCtx || !dsp.compressor) return;
       const now = audioCtx.currentTime;
       if (state.compressorOn) {
-        dsp.compressor.threshold.setTargetAtTime(state.dbx.threshold, now, 0.015);
-        dsp.compressor.ratio.setTargetAtTime(state.dbx.ratio, now, 0.015);
-        dsp.compressor.knee.setTargetAtTime(state.dbx.overEasy ? 18 : 0, now, 0.015);
+        dsp.compressor.threshold.setTargetAtTime(RGDbx160A.thresholdToDbfs(state.dbx.threshold), now, 0.015);
+        dsp.compressor.ratio.setTargetAtTime(RGDbx160A.nativeFallbackRatio(state.dbx.ratio), now, 0.015);
+        dsp.compressor.knee.setTargetAtTime(state.dbx.overEasy ? 20 : 0, now, 0.015);
         dsp.compMakeupGain.gain.setTargetAtTime(dbToGain(state.dbx.outputGain), now, 0.015);
       } else {
         dsp.compressor.threshold.setTargetAtTime(0, now, 0.015);
@@ -1925,7 +2145,7 @@
       document.getElementById('spx-prog-num').textContent = p.num;
       document.getElementById('spx-lcd-line1-l').textContent = p.name;
       document.getElementById('spx-lcd-line1-r').textContent = p.sub;
-      document.getElementById('spx-lcd-line2').textContent = `${p.detail} • WET ${Math.round(state.spx.wetMix * 100)}%`;
+      document.getElementById('spx-lcd-line2').textContent = `${p.detail} • WET/DRY ${Math.round(state.spx.wetMix * 100)}%`;
     }
 
     function cycleSpxPreset(dir) {
@@ -1938,10 +2158,6 @@
     function applySpxParameters() {
       if (!audioCtx || !dsp.reverbWet) return;
       const now = audioCtx.currentTime;
-      const p = SPX990_PRESETS[state.spx.presetIdx];
-      dsp.reverbInputGain.gain.setTargetAtTime(state.spx.inputLevel, now, 0.02);
-      dsp.reverbDelay.delayTime.setTargetAtTime(p.time, now, 0.02);
-      dsp.reverbFeedback.gain.setTargetAtTime(p.fb, now, 0.02);
       dsp.reverbWet.gain.setTargetAtTime(state.reverbOn ? state.spx.wetMix : 0.0, now, 0.02);
       RGSPX990.apply();
     }
@@ -1950,6 +2166,7 @@
       const active = state.reverbOn;
       const btn = document.getElementById('btn-toggle-reverb');
       const rearBadge = document.getElementById('rear-spx-badge');
+      const frontButton = document.getElementById('spx-btn-bypass');
       if (!btn) return;
 
       btn.textContent = active ? 'TERPASANG (ON)' : 'PASANG KE RAK (OFF)';
@@ -1962,23 +2179,54 @@
           ? 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400'
           : 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
       }
+      if (frontButton) {
+        frontButton.textContent = active ? 'BYPASS FX' : 'FX OFF';
+        frontButton.setAttribute('aria-pressed', String(!active));
+      }
     }
 
     function toggleReverb() {
       state.reverbOn = !state.reverbOn;
       syncReverbUi();
-
-      // Auto-send subtle AUX 1 if user enables SPX990 while both AUX are completely off
-      if (state.reverbOn && state.channels[1].aux1 <= -59 && state.channels[2].aux1 <= -59) {
-        state.channels[1].aux1 = -10;
-        state.channels[2].aux1 = -12;
-        updateChannelDSPParam(1, 'aux1', -10);
-        updateChannelDSPParam(2, 'aux1', -12);
-        initUI();
-      }
-
       applySpxParameters();
       showToast(`Yamaha SPX990 FX ${state.reverbOn ? 'AKTIF (AUX 1 Send terhubung)' : 'BYPASS'}`);
+    }
+
+    function storeSpxMemory() {
+      const memory = {
+        presetIdx: state.spx.presetIdx,
+        inputLevel: state.spx.inputLevel,
+        wetMix: state.spx.wetMix
+      };
+      try {
+        localStorage.setItem('rg-mixer-spx-memory-v1', JSON.stringify(memory));
+      } catch (error) {
+        console.error('Gagal menyimpan memori SPX990:', error);
+        showToast('Memori SPX990 tidak dapat disimpan di browser ini.');
+        return;
+      }
+      showToast(`SPX990 memory tersimpan: ${SPX990_PRESETS[memory.presetIdx].name}`);
+    }
+
+    function recallSpxMemory() {
+      try {
+        const memory = JSON.parse(localStorage.getItem('rg-mixer-spx-memory-v1') || 'null');
+        if (!memory || !Number.isInteger(memory.presetIdx) ||
+            memory.presetIdx < 0 || memory.presetIdx >= SPX990_PRESETS.length ||
+            !Number.isFinite(memory.inputLevel) || !Number.isFinite(memory.wetMix)) {
+          showToast('Belum ada memori SPX990 valid. Tekan STORE untuk menyimpan.');
+          return;
+        }
+        state.spx.presetIdx = memory.presetIdx;
+        state.spx.inputLevel = Math.max(0, Math.min(1, memory.inputLevel));
+        state.spx.wetMix = Math.max(0, Math.min(1, memory.wetMix));
+        updateSpxLcd();
+        applySpxParameters();
+        showToast(`SPX990 memory dipanggil: ${SPX990_PRESETS[memory.presetIdx].name}`);
+      } catch (error) {
+        console.error('Gagal membaca memori SPX990:', error);
+        showToast('Memori SPX990 rusak dan tidak dapat dipanggil.');
+      }
     }
 
     // =========================================================================
@@ -1999,6 +2247,7 @@
       mix_ins2_ret:  { dir: 'in',  unit: 'pwr-unit2', label: 'MIXER CH 2 INSERT RETURN' },
       mix_aux1_out:  { dir: 'out', unit: 'pwr-unit2', label: 'MIXER AUX 1 OUTPUT' },
       mix_aux2_out:  { dir: 'out', unit: 'pwr-unit2', label: 'MIXER AUX 2 OUTPUT' },
+      mix_aux3_out:  { dir: 'out', unit: 'pwr-unit2', label: 'MIXER AUX 3 OUTPUT' },
       mix_ret_l:     { dir: 'in',  unit: 'pwr-unit2', label: 'MIXER RETURN L (MONO)' },
       mix_ret_r:     { dir: 'in',  unit: 'pwr-unit2', label: 'MIXER RETURN R' },
       mix_out_l:     { dir: 'out', unit: 'pwr-unit2', label: 'MIXER MAIN OUT L' },
@@ -2240,6 +2489,8 @@
         { from: 'src_ch2', to: 'mix_line2', color: '#f59e0b' },
         { from: 'mix_ins1_send', to: 'eqx_a_in', color: '#38bdf8' },
         { from: 'eqx_a_out', to: 'mix_ins1_ret', color: '#a855f7' },
+        { from: 'mix_ins2_send', to: 'eqx_b_in', color: '#38bdf8' },
+        { from: 'eqx_b_out', to: 'mix_ins2_ret', color: '#a855f7' },
         { from: 'mix_aux1_out', to: 'spx_in', color: '#fb7185' },
         { from: 'spx_out_l', to: 'mix_ret_l', color: '#2dd4bf' },
         { from: 'spx_out_r', to: 'mix_ret_r', color: '#2dd4bf' },
@@ -2249,7 +2500,7 @@
       clearJackSelections();
       renderPatchCables();
       recomputeAudioRouting();
-      setRearBanner('Default routing studio terpasang (9 kabel — Insert, Aux 1, Stereo Return, Main Out)');
+      setRearBanner('Default routing studio terpasang (11 kabel — Insert A/B, AUX 1, Stereo Return, Main Out)');
       showToast('Default routing studio terpasang');
     }
 
@@ -2341,7 +2592,7 @@
         dsp.ch[ch].dnLevelGain, dsp.ch[ch].chAnalyser,
         dsp.ch[ch].insRetBus
       ]).concat([
-        dsp.aux1OutBus, dsp.aux2OutBus,
+        dsp.aux1OutBus, dsp.aux2OutBus, dsp.aux3OutBus,
         dsp.masterOutL, dsp.masterOutR,
         dsp.compMakeupGain,
         dsp.spxOutL, dsp.spxOutR,
@@ -2355,14 +2606,16 @@
       if (dsp.mcSat) { try { dsp.mcSat.disconnect(); } catch (e) {} }
 
       // 2. Koneksi internal tetap dalam masing-masing unit
-      if (dsp.mcSat && dsp.masterBusSplitter) {
-        dsp.mcSat.connect(dsp.masterBusSplitter);
+      if (dsp.mcSat && dsp.dbxInBus && dsp.compressor) {
+        dsp.mcSat.connect(dsp.dbxInBus);
+        dsp.dbxInBus.connect(dsp.compressor);
+        dsp.compMakeupGain.connect(dsp.limiter);
+        dsp.limiter.connect(dsp.masterBusSplitter);
         dsp.masterBusSplitter.connect(dsp.masterOutL, 0);
         dsp.masterBusSplitter.connect(dsp.masterOutR, 1);
       }
-
-      if (dsp.dbxInBus && dsp.compressor) {
-        dsp.dbxInBus.connect(dsp.compressor);
+      if (dsp.dbxInBus && dsp.dbxInputAnalyser) {
+        dsp.dbxInBus.connect(dsp.dbxInputAnalyser);
       }
 
       // SPX990 Input (Mono-normalled jika hanya IN L yang dicolok)
@@ -2437,6 +2690,7 @@
         mix_ins2_send: mixerPowerOn  ? dsp.ch[2].trimGain : null,
         mix_aux1_out:  mixerPowerOn  ? dsp.aux1OutBus : null,
         mix_aux2_out:  mixerPowerOn  ? dsp.aux2OutBus : null,
+        mix_aux3_out:  mixerPowerOn  ? dsp.aux3OutBus : null,
         mix_out_l:     mixerPowerOn  ? dsp.masterOutL : null,
         mix_out_r:     mixerPowerOn  ? dsp.masterOutR : null,
         eqx_a_out:     dsp.ch[1].dnLevelGain,
@@ -2478,7 +2732,7 @@
         if (inId === 'mix_line2') ch2HasSignal = true;
 
         // Sisipkan micro-delay 1ms jika Aux Out dikirim balik ke jalur Mixer agar bebas siklus zero-delay WebAudio
-        const isFeedbackPotential = (outId === 'mix_aux1_out' || outId === 'mix_aux2_out') &&
+        const isFeedbackPotential = ['mix_aux1_out', 'mix_aux2_out', 'mix_aux3_out'].includes(outId) &&
           ['mix_line1', 'mix_line2', 'mix_ins1_ret', 'mix_ins2_ret', 'mix_ret_l', 'mix_ret_r'].includes(inId);
 
         if (isFeedbackPotential) {
@@ -2502,6 +2756,7 @@
       const ins2 = isJackOccupied('mix_ins2_send') || isJackOccupied('mix_ins2_ret');
       const aux1 = isJackOccupied('mix_aux1_out');
       const aux2 = isJackOccupied('mix_aux2_out');
+      const aux3 = isJackOccupied('mix_aux3_out');
       const ret  = isJackOccupied('mix_ret_l') || isJackOccupied('mix_ret_r');
       const stat = document.getElementById('stat-insert');
       if (!stat) return;
@@ -2512,6 +2767,7 @@
       else if (ins2) tags.push('INS 2');
       if (aux1) tags.push('AUX1');
       if (aux2) tags.push('AUX2');
+      if (aux3) tags.push('AUX3');
       if (ret)  tags.push('RET');
 
       stat.textContent = tags.length > 0 ? tags.join(' • ') : 'Direct (Unpatched)';
@@ -2531,9 +2787,31 @@
 
       const timeDataL = new Float32Array(256);
       const timeDataR = new Float32Array(256);
+      const dn360OverloadData = { a: new Float32Array(256), b: new Float32Array(256) };
+      const dn360OverloadHoldUntil = { a: 0, b: 0 };
       let smoothDbL = -60, smoothDbR = -60;
       let peakHoldL = 0, peakHoldR = 0, holdTimerL = 0, holdTimerR = 0, lastTs = performance.now();
       const freqData = new Uint8Array(1024); const specPeaks = new Float32Array(64);
+
+      function updateDN360OverloadLeds(nowTs) {
+        const running = audioCtx && audioCtx.state === 'running';
+        ['a', 'b'].forEach((bankKey) => {
+          const chNum = bankKey === 'a' ? 1 : 2;
+          const analyzer = dsp.ch[chNum].dnOverloadAnalyser;
+          const overloaded = running && RGDN360.detectOverload(analyzer, dn360OverloadData[bankKey]);
+          if (overloaded) dn360OverloadHoldUntil[bankKey] = nowTs + 350;
+
+          const active = !!running && nowTs < dn360OverloadHoldUntil[bankKey];
+          const led = document.getElementById(`dn360-overload-${bankKey}`);
+          if (led.dataset.overload === String(active)) return;
+          led.dataset.overload = String(active);
+          led.className = active
+            ? 'w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]'
+            : 'w-2 h-2 rounded-full bg-zinc-600';
+          led.setAttribute('aria-label', `DN360 Bank ${bankKey.toUpperCase()}: ${active ? 'digital overload at or above 0 dBFS' : 'no overload'}`);
+          led.title = active ? 'Digital overload detected at or above 0 dBFS' : 'Digital overload monitor (0 dBFS)';
+        });
+      }
 
       function render(nowTs = performance.now()) {
         const dt = Math.min(0.1, Math.max(0, (nowTs - lastTs) / 1000));
@@ -2567,6 +2845,9 @@
           smoothDbL += (-60 - smoothDbL) * 0.14;
           smoothDbR += (-60 - smoothDbR) * 0.14;
         }
+        dsp.masterPeakDbL = peakL > 0 ? 20 * Math.log10(peakL) : -72;
+        dsp.masterPeakDbR = peakR > 0 ? 20 * Math.log10(peakR) : -72;
+        dsp.masterPeakDb = Math.max(dsp.masterPeakDbL, dsp.masterPeakDbR);
         const dbToMeterNorm = (db) => {
           if (db <= -40) return Math.max(0, ((db + 60) / 20) * 0.125);
           if (db <= -20) return 0.125 + ((db + 40) / 20) * 0.25;
@@ -2581,6 +2862,24 @@
         updateLEDColumn(document.querySelectorAll('#vu-left .vu-seg'), levelL, peakHoldL);
         updateLEDColumn(document.querySelectorAll('#vu-right .vu-seg'), levelR, peakHoldR);
         updateChannelMeters();
+        updateDN360OverloadLeds(nowTs);
+        const limiterStatus = document.getElementById('master-limiter-status');
+        const limiterReduction = dsp.limiter
+          ? Number.isFinite(dsp.limiter.reductionDb) ? dsp.limiter.reductionDb : dsp.limiter.reduction
+          : 0;
+        const limiterActive = Number.isFinite(limiterReduction) && limiterReduction < -0.5;
+        const limiterWorkletReady = !!(audioCtx && dsp.limiter && dsp.masterLimiterContext === audioCtx);
+        const limiterFallback = !!(audioCtx && dsp.limiter && !limiterWorkletReady);
+        if (limiterStatus) {
+          limiterStatus.textContent = limiterActive
+            ? `LIMITING ${Math.abs(limiterReduction).toFixed(1)} dB`
+            : limiterWorkletReady ? 'LIMITER READY' : limiterFallback ? 'LIMITER FALLBACK' : 'LIMITER STANDBY';
+          limiterStatus.classList.toggle('is-limiting', limiterActive);
+          limiterStatus.classList.toggle('is-fallback', limiterFallback);
+          limiterStatus.title = limiterFallback
+            ? 'Native compressor fallback active; sample-peak ceiling is not guaranteed.'
+            : limiterWorkletReady ? 'AudioWorklet master limiter active; target ceiling -1 dBFS.' : 'Audio engine is not active.';
+        }
       (function(){
         const isRun = typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "running";
         const stepDt = (typeof dt !== "undefined" && isFinite(dt) && dt > 0) ? Math.min(dt, 0.1) : 0.016;
@@ -2761,12 +3060,11 @@
     }
 
     const channelMeterBuffer = new Float32Array(128);
+    const channelMeterLevels = new Float32Array(CHANNEL_COUNT);
     function updateChannelMeters() {
       const live = audioCtx && audioCtx.state === 'running';
-      CHANNEL_IDS.forEach(ch => {
+      CHANNEL_IDS.forEach((ch, index) => {
         const analyser = dsp.ch[ch].chAnalyser;
-        const meter = document.getElementById(`channel-meter-${ch}`);
-        if (!meter) return;
         let peak = 0;
         if (live && analyser) {
           analyser.getFloatTimeDomainData(channelMeterBuffer);
@@ -2774,14 +3072,67 @@
             peak = Math.max(peak, Math.abs(channelMeterBuffer[i]));
           }
         }
-        const db = peak > 0 ? 20 * Math.log10(peak) : -72;
-        const litCount = Math.max(0, Math.min(12, Math.round((db + 54) / 54 * 12)));
-        Array.from(meter.children).forEach((led, index) => {
-          const active = index >= 12 - litCount;
-          led.classList.toggle('is-lit', active);
-          led.classList.toggle('is-warm', active && index >= 8 && index < 10);
-          led.classList.toggle('is-hot', active && index >= 10);
-        });
+        channelMeterLevels[index] = peak > 0 ? 20 * Math.log10(peak) : -72;
+      });
+      drawMixerMeterCanvas();
+
+      const riskyInput = CHANNEL_IDS.some(ch => {
+        const c = state.channels[ch];
+        const send = Math.max(c.aux1, c.aux2, c.aux3);
+        return !!dsp.ch[ch].activeStream && send > -18 && c.faderDb > -12;
+      });
+      const warning = document.getElementById('feedback-warning');
+      if (warning) warning.classList.toggle('hidden', !(live && riskyInput && dsp.masterPeakDb > -18));
+    }
+
+    function drawMixerMeterCanvas() {
+      const canvas = document.getElementById('mixer-meter-canvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.max(240, canvas.clientWidth);
+      const height = Math.max(80, canvas.clientHeight);
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+      }
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.fillStyle = '#090b0e';
+      context.fillRect(0, 0, width, height);
+
+      const channelWidth = width / CHANNEL_COUNT;
+      const barY = 29;
+      const barHeight = 24;
+      CHANNEL_IDS.forEach((ch, index) => {
+        const x = index * channelWidth;
+        const db = channelMeterLevels[index];
+        const fraction = Math.max(0, Math.min(1, (db + 60) / 60));
+        context.fillStyle = 'rgba(255,255,255,0.08)';
+        context.fillRect(x + 2, barY, Math.max(2, channelWidth - 4), barHeight);
+        context.fillStyle = db > -3 ? '#ef4444' : db > -10 ? '#facc15' : '#22c55e';
+        context.fillRect(x + 2, barY + barHeight * (1 - fraction), Math.max(2, channelWidth - 4), barHeight * fraction);
+        context.fillStyle = '#d4d4d8';
+        context.font = `${Math.max(7, Math.min(10, channelWidth * 0.28))}px monospace`;
+        context.textAlign = 'center';
+        context.fillText(String(ch), x + channelWidth / 2, 20);
+      });
+
+      context.fillStyle = '#a1a1aa';
+      context.font = '9px monospace';
+      context.textAlign = 'left';
+      context.fillText('MASTER L', 4, 69);
+      context.fillText('MASTER R', 4, 89);
+      const masterLeft = Math.max(0, Math.min(1, ((dsp.masterPeakDbL || -72) + 60) / 60));
+      const masterRight = Math.max(0, Math.min(1, ((dsp.masterPeakDbR || -72) + 60) / 60));
+      const masterX = 64;
+      const masterWidth = Math.max(0, width - masterX - 6);
+      [[masterLeft, 61], [masterRight, 81]].forEach(([fraction, y]) => {
+        context.fillStyle = 'rgba(255,255,255,0.08)';
+        context.fillRect(masterX, y, masterWidth, 10);
+        context.fillStyle = fraction > 0.95 ? '#ef4444' : fraction > 0.83 ? '#facc15' : '#34d399';
+        context.fillRect(masterX, y, masterWidth * fraction, 10);
       });
     }
 

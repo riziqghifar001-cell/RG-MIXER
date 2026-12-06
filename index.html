@@ -52,6 +52,12 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <button id="btn-talkback" onclick="toggleTalkback()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition" type="button" aria-pressed="false" title="Aktifkan talkback melalui mikrofon setelah memberi izin">
+          TALKBACK
+        </button>
+        <button id="btn-panic" onclick="togglePanicMute()" class="px-3 py-1.5 rounded-xl text-xs font-black bg-red-700 hover:bg-red-600 text-white border border-red-500 shadow-lg transition" type="button" aria-pressed="false" title="Panic mute: bisukan seluruh output mixer">
+          PANIC MUTE
+        </button>
         <button onclick="setUnityFlatAll()"
           class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-zinc-700 transition active:scale-95"
           title="Set semua Gain, EQ, Fader ke 0.0 dB Flat (suara persis sumber)" type="button">
@@ -87,13 +93,24 @@
         <div class="mixer-console-toolbar flex items-center justify-between gap-2">
           <div>
             <span class="mixer-console-brand">YAMAHA</span>
-            <span class="mixer-console-model">MC2404 II • 8 CHANNEL</span>
+            <span id="mixer-console-model" class="mixer-console-model">MC2404 II • 8 CHANNEL</span>
           </div>
           <div class="flex items-center gap-1">
+            <label for="channel-count-select" class="mixer-zoom-label">CHANNELS</label>
+            <select id="channel-count-select" onchange="setChannelCount(this.value)" aria-label="Jumlah channel mixer" class="min-h-[44px] bg-zinc-900 text-amber-300 border border-zinc-700 rounded px-2 text-xs font-bold">
+              <option value="8">8</option><option value="12">12</option><option value="16">16</option><option value="24">24</option>
+            </select>
             <span class="mixer-zoom-label">STRIP SIZE</span>
             <button type="button" class="mixer-zoom-btn" onclick="setMixerZoom(-0.1)" aria-label="Perkecil channel strip" title="Perkecil strip">−</button>
             <span id="mixer-zoom-value" class="mixer-zoom-value">100%</span>
             <button type="button" class="mixer-zoom-btn" onclick="setMixerZoom(0.1)" aria-label="Perbesar channel strip" title="Perbesar strip">+</button>
+          </div>
+        </div>
+        <div class="meter-canvas-frame">
+          <canvas id="mixer-meter-canvas" role="img" aria-label="Meter level channel dan master" height="112"></canvas>
+          <div class="flex items-center justify-between gap-2">
+            <p class="meter-canvas-help">LEVEL / PEAK • CH 1–N • MASTER L/R</p>
+            <span id="feedback-warning" role="status" aria-live="polite" class="hidden feedback-warning">RISIKO FEEDBACK • turunkan monitor/AUX</span>
           </div>
         </div>
         <div class="overflow-x-auto mixer-strip-scroll">
@@ -106,6 +123,7 @@
           <div class="flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
             <span class="font-black text-xs sm:text-sm tracking-wider text-amber-400 drop-shadow">MASTER</span>
             <div class="flex items-center gap-1">
+              <span id="master-limiter-status" role="status" aria-live="polite" class="limiter-status">LIMITER STANDBY</span>
               <span class="text-[9px] font-bold text-zinc-400">PEAK</span>
               <span id="clip-master" class="w-2.5 h-2.5 rounded-full bg-red-950 border border-red-900 transition-colors"></span>
             </div>
@@ -117,13 +135,7 @@
               <span class="text-[8px] text-red-400">PEAK</span>
               <span>R</span>
             </div>
-            <div class="flex items-stretch justify-center gap-1.5 sm:gap-2 h-[260px] sm:h-[300px] w-full max-w-[116px] bg-zinc-950/90 rounded-xl p-1.5 border border-zinc-800/80 shadow-inner">
-              <div id="vu-left" class="flex flex-col-reverse justify-between gap-[2px] w-2.5 sm:w-3"></div>
-              <div class="flex flex-col justify-between text-[9px] font-mono-tech text-zinc-500 py-0.5 select-none text-center">
-                <span>0</span><span>-3</span><span>-6</span><span>-10</span><span>-15</span><span>-20</span><span>-30</span><span>-40</span>
-              </div>
-              <div id="vu-right" class="flex flex-col-reverse justify-between gap-[2px] w-2.5 sm:w-3"></div>
-            </div>
+            <p class="text-[9px] text-center text-zinc-400">Meter gabungan di atas strip</p>
           </div>
 
           <div id="fader-box-master" class="mt-2"></div>
@@ -310,19 +322,19 @@
                   <div class="flex flex-col items-center justify-between h-full">
                     <div class="flex items-center gap-1.5 bg-zinc-900 text-white px-2 py-0.5 rounded-full">
                       <span class="text-[7px] font-black tracking-wider">O/LOAD</span>
-                      <span id="dn360-overload-a" class="w-2 h-2 rounded-full bg-zinc-600"></span>
+                      <span id="dn360-overload-a" role="status" aria-live="polite" aria-label="DN360 Bank A: no overload" title="Digital overload monitor (0 dBFS)" class="w-2 h-2 rounded-full bg-zinc-600"></span>
                     </div>
                     <div class="flex items-center gap-3">
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>12</span>
-                        <button onclick="toggleDn360Scale('a')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
+                        <button id="dn360-scale-switch-a" onclick="toggleDn360Scale('a')" aria-label="DN360 Bank A range ±12 dB" aria-pressed="false" title="Toggle DN360 range between ±12 dB and ±6 dB" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-scale-thumb-a" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 0px;"></span>
                         </button>
                         <span>6</span>
                       </div>
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>IN</span>
-                        <button onclick="toggleDn360Hpf('a')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
+                        <button id="dn360-hpf-switch-a" onclick="toggleDn360Hpf('a')" aria-label="DN360 Bank A 30 Hz high-pass filter off" aria-pressed="false" title="Toggle DN360 30 Hz high-pass filter" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-hpf-thumb-a" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 8px;"></span>
                         </button>
                         <span>OUT</span>
@@ -392,19 +404,19 @@
                   <div class="flex flex-col items-center justify-between h-full">
                     <div class="flex items-center gap-1.5 bg-zinc-900 text-white px-2 py-0.5 rounded-full">
                       <span class="text-[7px] font-black tracking-wider">O/LOAD</span>
-                      <span id="dn360-overload-b" class="w-2 h-2 rounded-full bg-zinc-600"></span>
+                      <span id="dn360-overload-b" role="status" aria-live="polite" aria-label="DN360 Bank B: no overload" title="Digital overload monitor (0 dBFS)" class="w-2 h-2 rounded-full bg-zinc-600"></span>
                     </div>
                     <div class="flex items-center gap-3">
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>12</span>
-                        <button onclick="toggleDn360Scale('b')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
+                        <button id="dn360-scale-switch-b" onclick="toggleDn360Scale('b')" aria-label="DN360 Bank B range ±12 dB" aria-pressed="false" title="Toggle DN360 range between ±12 dB and ±6 dB" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-scale-thumb-b" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 0px;"></span>
                         </button>
                         <span>6</span>
                       </div>
                       <div class="flex flex-col items-center text-[7px] font-mono-tech font-extrabold text-zinc-900">
                         <span>IN</span>
-                        <button onclick="toggleDn360Hpf('b')" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
+                        <button id="dn360-hpf-switch-b" onclick="toggleDn360Hpf('b')" aria-label="DN360 Bank B 30 Hz high-pass filter off" aria-pressed="false" title="Toggle DN360 30 Hz high-pass filter" class="w-3.5 h-5 bg-zinc-800 rounded-xs my-0.5 border border-black cursor-pointer p-0.5" type="button">
                           <span id="dn360-hpf-thumb-b" class="block w-full h-1.5 bg-zinc-200 rounded-xs transition-all" style="margin-top: 8px;"></span>
                         </button>
                         <span>OUT</span>
@@ -545,7 +557,7 @@
         </div>
 
         <!-- UNIT 3: YAMAHA SPX990 MULTI-EFFECTS PROCESSOR (1U FULL WIDTH RACK) -->
-        <div class="spx990-chassis rounded-xl overflow-hidden" title="Pilih preset dengan tombol PROG. Atur jumlah efek melalui knob AUX 1/2 di mixer.">
+        <div class="spx990-chassis rounded-xl overflow-hidden" title="Kirim sinyal ke AUX 1, pilih algoritma, lalu atur WET/DRY. Parameter preset SPX990 perlu verifikasi terhadap manual.">
           <div class="overflow-x-auto">
             <div class="min-w-[860px] px-4 py-3 flex items-center justify-between gap-3 border-b border-zinc-800">
               <!-- ZQ-SPX-REF --><div class="spxr">
@@ -577,10 +589,11 @@
   </div>
   <div class="spxr-keys">
     <button onclick="cycleSpxPreset(-1)" class="spx-btn" type="button">PROG ▲</button>
-    <button onclick="toggleReverb()" class="spx-btn spxr-red" type="button">MEMORY</button>
+    <button onclick="recallSpxMemory()" class="spx-btn spxr-red" type="button">MEMORY</button>
     <button onclick="cycleSpxPreset(1)" class="spx-btn" type="button">EDIT</button>
     <button onclick="cycleSpxPreset(1)" class="spx-btn" type="button">PROG ▼</button>
-    <button onclick="showToast('Preset SPX990 tersimpan')" class="spx-btn" type="button">STORE</button>
+    <button onclick="storeSpxMemory()" class="spx-btn" type="button">STORE</button>
+    <button onclick="recallSpxMemory()" class="spx-btn" type="button">RECALL</button>
     <button onclick="toggleReverb()" id="spx-btn-bypass" class="spx-btn spxr-amber" type="button">BYPASS</button>
   </div>
   <div class="spxr-brand">
@@ -596,7 +609,7 @@
 
           <div class="px-4 py-2.5 bg-zinc-950/90 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2" title="Pilih preset reverb, delay, chorus, atau flanger; kirim sinyal ke AUX 1/2 dari channel mixer.">
-              <span class="font-extrabold text-xs text-amber-400">YAMAHA SPX990</span>
+              <span class="font-extrabold text-xs text-amber-400">YAMAHA SPX990 • FDN/MOD</span>
               <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">AUX / MASTER FX</span>
             </div>
             <button id="btn-toggle-reverb" onclick="toggleReverb()"
@@ -738,7 +751,7 @@
                     <span class="bg-amber-500 text-black font-black text-[10px] px-1.5 py-0.5 rounded">RG</span>
                     <span class="font-black text-xs sm:text-sm tracking-wider text-amber-400">RG Mixer — REAR I/O</span>
                   </div>
-                  <span class="text-[9px] font-mono-tech tracking-widest text-slate-400">LINE IN • INSERT SND/RTN • AUX 1/2 OUT • RETURN • MAIN OUT</span>
+                  <span class="text-[9px] font-mono-tech tracking-widest text-slate-400">LINE IN • INSERT SND/RTN • AUX 1/2/3 OUT • RETURN • MAIN OUT</span>
                 </div>
 
                 <div class="grid grid-cols-12 gap-2 items-center px-5 py-1">
@@ -793,10 +806,10 @@
                     </div>
                   </div>
 
-                  <!-- AUX 1/2 OUTPUTS & STEREO RETURN L/R -->
+                  <!-- AUX 1/2/3 OUTPUTS & STEREO RETURN L/R -->
                   <div class="col-span-3 border-r border-slate-700/50 pr-2 space-y-2">
                     <div>
-                      <div class="text-[8px] font-extrabold text-rose-400 text-center tracking-wider mb-1">AUX OUTPUTS (2 BUS)</div>
+                      <div class="text-[8px] font-extrabold text-rose-400 text-center tracking-wider mb-1">AUX OUTPUTS (3 BUS)</div>
                       <div class="flex justify-around">
                         <div class="flex flex-col items-center gap-0.5">
                           <div class="hw-trs-jack" data-jack="mix_aux1_out" data-label="MIXER AUX 1 OUTPUT" onpointerdown="handleJackPointerDown(event, 'mix_aux1_out')">
@@ -809,6 +822,12 @@
                             <div class="hw-trs-washer"></div><div class="hw-trs-hex"></div><div class="hw-trs-bore"></div>
                           </div>
                           <span class="text-[7.5px] font-mono-tech text-rose-300">AUX 2 OUT</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-0.5">
+                          <div class="hw-trs-jack" data-jack="mix_aux3_out" data-label="MIXER AUX 3 OUTPUT" onpointerdown="handleJackPointerDown(event, 'mix_aux3_out')">
+                            <div class="hw-trs-washer"></div><div class="hw-trs-hex"></div><div class="hw-trs-bore"></div>
+                          </div>
+                          <span class="text-[7.5px] font-mono-tech text-rose-300">AUX 3 OUT</span>
                         </div>
                       </div>
                     </div>
@@ -1027,6 +1046,7 @@
   <script src="scripts/fx/dn360.js"></script>
   <script src="scripts/fx/dbx160a.js"></script>
   <script src="scripts/fx/spx990.js"></script>
+  <script src="scripts/fx/master-limiter.js"></script>
   <script src="scripts/mixer-core.js"></script>
   <script src="scripts/audio-addons.js"></script>
   <script src="scripts/peak-meter.js"></script>

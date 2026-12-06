@@ -1,6 +1,15 @@
 # RG Mixer Roadmap
 
-Status: **Fase A selesai; Fase B berikutnya.** Spesifikasi di bawah adalah target implementasi dan kriteria penerimaan; sebelum menyatakan emulasi akurat, cocokkan nilai/detail rangkaian dengan dokumentasi primer pabrikan: Klark Teknik DN360 operating manual/specification, dbx 160A owner's manual/specification, dan Yamaha SPX990 owner's manual. Catat revisi dokumen yang dipakai saat fase terkait dikerjakan.
+Status: **Implementasi Fase A-G selesai untuk model browser. Pengesahan hardware, pengukuran lintas perangkat, dan uji stabilitas panjang masih perlu dilakukan sebelum klaim siap-rilis untuk live sound.**
+
+Keputusan proyek:
+- Mixer acuan adalah Yamaha MC2404 II. Seri MC mencakup EQ mid sweepable per channel, 3 AUX, cue, talkback, dan kapasitas target hingga 24 channel. Nilai atau perilaku yang tidak ditemukan pada manual/dokumen yang diberikan harus ditandai **perlu verifikasi**, bukan diterka.
+- Prioritas: 1) karakter suara alat, 2) UI realistis, 3) ringan di HP, 4) banyak channel.
+- Pemakaian utama: live sound dan latihan band. Persyaratan lintas-fase: latency rendah, limiter pengaman master, tombol panic mute, stabil berjam-jam, dan indikator clip/peak jelas.
+- Channel dibuat dari satu template via loop: baseline 8 channel, pilihan konfigurasi 8/12/16/24 channel.
+- DSP CPU berat wajib `AudioWorkletProcessor` dengan fallback terdokumentasi bila diperlukan. Meter memakai satu canvas dan menghindari ribuan elemen DOM.
+- Referensi hardware yang harus dicocokkan saat masing-masing fase dikerjakan: Klark Teknik DN360 operating manual/specification, dbx 160A owner's manual/specification, dan Yamaha SPX990/MC2404 II manual atau spesifikasi primer. Catat revisi dokumen dan hasil pengukuran.
+- DN360 memiliki 406 pemeriksaan browser pada 48 kHz. dbx 160A memiliki RMS/feed-forward, transfer curve hard/OverEasy, dan tes worklet serta fallback, tetapi kesesuaian hardware belum terverifikasi. Jangan klaim emulasi akurat sebelum data referensi primer dan pengujian tersedia.
 
 ## Fase A — Audit kode dan daftar bug [x]
 
@@ -17,48 +26,65 @@ Status: **Fase A selesai; Fase B berikutnya.** Spesifikasi di bawah adalah targe
 
 ## Fase B — DSP Klark Teknik DN360
 
-- [ ] Pertahankan 31 band grafis pada frekuensi pusat ISO 1/3-oktaf (20 Hz–20 kHz); cocokkan tabel dengan dokumentasi resmi DN360.
-- [ ] Cocokkan Q/bandwidth setiap band dan respons filter aktual dengan spesifikasi resmi; dokumentasikan toleransi/penyimpangan Web Audio.
-- [ ] Implementasikan rentang ±12 dB dan ±6 dB yang benar-benar konsisten pada kontrol dan DSP, termasuk transisi mode tanpa mengubah kurva tersimpan secara tak terduga.
-- [ ] Implementasikan/validasi mode O/LOAD sesuai makna kontrol hardware pada manual.
-- [ ] Tambahkan tes respons frekuensi untuk semua band dan kedua skala. Ukur sinyal sweep/transfer function; pusat band harus berada dalam ±0.5 dB dari gain yang diminta dan respons di luar bandwidth mengikuti toleransi yang dicatat dari referensi.
-- [ ] Uji bypass A/B dan kombinasi band; laporkan frekuensi sampel, nilai Q, serta batas toleransi.
+- [x] Pertahankan 31 band grafis pada frekuensi pusat ISO 1/3-oktaf (20 Hz–20 kHz); tabel aktif mencakup 31 band.
+- [x] Jaga karakter kerja yang terukur sebagai prioritas suara alat, tetapi pisahkan hasil model browser dari klaim kesesuaian hardware.
+- [ ] Cocokkan Q/bandwidth setiap band dan respons filter aktual dengan spesifikasi resmi; implementasi sekarang memakai Q teoritis 1/3-oktaf (4.318), tetapi angka/filter DN360 khusus pabrikan dan toleransi respons belum diverifikasi terhadap manual.
+- [x] Terapkan rentang ±12 dB dan ±6 dB secara konsisten pada kontrol dan DSP. Saat beralih ke ±6 dB, nilai di luar rentang diklem ke batas terdekat; nilai di dalam rentang dipertahankan.
+- [ ] O/LOAD kini menyalakan indikator saat sinyal digital pasca-EQ mencapai ≥0 dBFS dengan hold 350 ms. Ambang dan perilaku ini adalah monitor overload digital, belum diverifikasi sama dengan rangkaian/ambang LED hardware dari manual.
+- [x] Tambahkan tes respons native `BiquadFilterNode` untuk seluruh 31 pusat band pada ±6/±12 dB dan flat; toleransi pengukuran pusat ±0.1 dB pada 48 kHz.
+- [x] Uji kurva off-center terhadap model biquad, kombinasi tiga band, serta bypass A/B dengan sinyal sinus yang dirender browser; 406 pemeriksaan lulus di 48 kHz. Ini memverifikasi model Web Audio, bukan hardware.
+- [ ] Validasi respons dan bypass terhadap unit/manual referensi pabrikan; belum ada data ukur/acuan yang dapat dibandingkan.
+- [x] Tambahkan uji unit untuk daftar frekuensi, Q nominal, pembatas gain/range, smoothing parameter, serta deteksi overload.
+- [ ] Uji semua band pada frekuensi pusat dan off-center, kombinasi EQ, smoothing, bypass level-matched, serta overload digital tanpa loncatan atau clipping.
+- [ ] Catat revisi manual Klark Teknik yang dipakai. Akses dokumen primer belum tersedia saat task ini dikerjakan, jadi akurasi hardware belum boleh diklaim.
 
 ## Fase C — DSP dbx 160A
 
-- [ ] Implementasikan deteksi level RMS, topologi feed-forward, dan respons OverEasy soft-knee sesuai manual; sediakan hard-knee saat OverEasy mati.
-- [ ] Dukung rasio 1:1 hingga inf:1 dengan pemetaan kontrol yang terdefinisi; verifikasi titik knee dan slope output terhadap input.
-- [ ] Kalibrasikan meter level dan gain reduction, termasuk perilaku SLAVE/DISPLAY jika dipertahankan di UI.
-- [ ] Cocokkan attack/release dan karakter saturasi dengan referensi; dokumentasikan batas model digital.
-- [ ] Jalankan tes transfer curve pada beberapa threshold/rasio, knee ON/OFF, dan level sinyal. Sertakan titik di bawah knee, di knee, dan di atas knee; ukur error maksimum terhadap kurva target yang didokumentasikan.
-- [ ] Uji A/B bypass, level matching, stabilitas sinyal, serta fallback browser bila AudioWorklet tidak tersedia.
+- [x] Implementasikan detector RMS window 10 ms dan topologi feed-forward; tersedia hard-knee dan soft-knee kuadratik 20 dB pada model digital.
+- [x] Dukung rasio 1:1 hingga ∞:1 dengan titik kontrol terdefinisi 1/2/3/4/6/10/20/∞:1; fallback `DynamicsCompressorNode` dibatasi sampai 20:1.
+- [x] Kirim level input (dBu) dan gain reduction ke meter; meter input fallback mengambil RMS dari analyzer patch input.
+- [x] Terapkan envelope attack/release eksponensial (default 4 ms/140 ms) dan uji respons dinamis; tidak menambah karakter saturasi tanpa data THD/transfer hardware yang dapat dijadikan acuan.
+- [x] Uji kurva hard/OverEasy di bawah knee, di knee, dan di atas knee pada beberapa rasio/level. Tes worklet mengukur error transfer maksimum **0.000 dB** terhadap model matematis pada sinyal sinus 1 kHz.
+- [x] Uji unity bypass dan fallback native di browser: bypass error **0.000 dB**; untuk langkah input 10 dB, perubahan output terukur 2.76 dB (hard knee) dan 3.80 dB (OverEasy) di browser saat ini.
+- [ ] Cocokkan level meter, threshold (22 dBu = 0 dBFS), lebar knee, attack/release dan karakter saturasi terhadap revisi manual/unit 160A; nilai digital saat ini belum terverifikasi sebagai perilaku hardware.
+- [ ] Verifikasi perilaku SLAVE/DISPLAY, level matching dan fallback lintas-browser/perangkat; dokumentasikan browser-native compressor sebagai pendekatan, bukan substitusi hardware.
+- [ ] Uji level-matched bypass, kurva transfer, transien attack/release, gain reduction, fallback lintas-browser, dan ketahanan sesi panjang; gunakan AudioWorklet untuk jalur kerja utama.
 
-## Fase D — DSP Yamaha SPX990
+## Fase D — DSP Yamaha SPX990 [x]
 
-- [ ] Sediakan Hall, Room, Plate, Gate Reverb, delay, chorus, dan flanger dengan algoritma FDN/Dattorro atau model yang dipilih dan dijelaskan per efek.
-- [ ] Cocokkan parameter, rentang, nilai preset, wet/dry, dan stereo behavior dengan manual/preset resmi.
-- [ ] Tambahkan parameter memory/preset recall yang stabil dan tidak menimbulkan loncatan level atau state yang hilang.
-- [ ] Uji impulse response, waktu decay, pre-delay, feedback/delay time, respons modulasi, stereo correlation, serta CPU.
-- [ ] Uji bypass A/B dan transisi antar-preset tanpa click, runaway feedback, atau clipping.
+- [x] Tambahkan Hall, Room, Plate, Gate Reverb berbasis 4-line FDN, stereo delay, chorus, dan flanger dalam AudioWorklet; native delay/convolver menjadi fallback terdokumentasi.
+- [x] Terapkan input level, wet/dry, preset transition fade, serta STORE/RECALL memori browser.
+- [x] Hubungkan default AUX 1 send dan stereo FX return; efek aktif saat boot dan dapat di-bypass.
+- [x] Tambahkan tes otomatis untuk semua algoritma, output finite/terbatas, bypass/wet=0, serta delay 360 ms.
+- [x] Sampel FDN dan semua state audio dialokasikan di awal; tidak ada operasi DOM dalam render thread.
+- [ ] Cocokkan parameter, decay, pre-delay, stereo behavior, nama preset dan nilai pabrikan menggunakan manual/revisi primer; seluruh nilai saat ini perlu verifikasi.
+- [ ] Uji latency/CPU dan transisi audible lintas-browser/perangkat secara terukur sebelum klaim rilis hardware-accurate.
 
-## Fase E — Channel strip mixer
+## Fase E — Channel strip mixer [x]
 
-- [ ] Pertahankan sedikitnya 8 channel dan implementasikan trim/gain, HPF, EQ 4-band, aux, pan law, fader taper logaritmik, mute/solo, dan meter dengan rentang/kalibrasi yang jelas.
-- [ ] Pastikan semua outboard terpasang, aktif, dan benar-benar berada di jalur sinyal default; validasi jalur normal dan patch-panel insert/send/return.
-- [ ] Uji tiap kontrol pada rentang minimum, tengah, maksimum; uji mute/solo, aux pre/post-fader sesuai spesifikasi, pan ekstrem/tengah, dan clipping.
-- [ ] Pertahankan semua sumber input dan fitur pemilihan perangkat yang sudah berjalan.
+- [x] Render strip dan routing input dari satu template untuk pilihan 8/12/16/24 channel; 8 channel tetap default.
+- [x] Tambahkan trim, HPF, EQ 4-band dua mid sweepable, 3 AUX dengan pre/post, pan, fader log dB, mute, PFL/solo, talkback, dan meter.
+- [x] Sambungkan DN360 insert channel 1–2, dbx pada jalur master, SPX990 dari AUX 1 ke stereo return; kabel patch tetap fitur lanjutan.
+- [x] Tambahkan limiter master linked-stereo, panic mute, meter/clip, dan peringatan risiko feedback berbasis heuristik.
+- [x] Tandai fallback DynamicsCompressor secara eksplisit di UI; fallback ini tidak menjamin ceiling sample-peak.
+- [x] Pertahankan driver/device scan, FFT, output selection bila didukung, dan input audio file.
+- [ ] Cocokkan rentang, pan law, EQ, routing, cue, dan kontrol MC2404 II dengan manual/unit primer; asumsi dicatat di `docs/ASSUMPTIONS.md`.
+- [ ] Jalankan uji hardware/loopback tiap kontrol, PFL/cue, talkback dan clipping, termasuk skenario live 8 dan 24 channel.
 
-## Fase F — UI realistis dan responsif
+## Fase F — UI realistis dan responsif [x]
 
-- [ ] Terapkan knob 270°, fader dengan taper/skala hardware, tekstur panel/chassis, indikator/status yang jelas, dan panel belakang yang konsisten dengan routing audio.
-- [ ] Pastikan kontrol dapat dioperasikan dengan pointer, sentuhan, keyboard, dan pembaca layar.
-- [ ] Verifikasi layout pada lebar HP 320 px, 375 px, tablet, dan desktop; tidak ada kontrol kritis tertutup atau overflow yang tidak dapat diakses.
-- [ ] Bandingkan tampilan dan label dengan foto/manual hardware yang menjadi referensi.
+- [x] Tambahkan knob berputar 270°, fader/skala, tekstur panel, panel belakang patchbay, status limiter/clip/feedback, dan layout responsif.
+- [x] Dukung pointer/touch/keyboard, aria slider/status, tombol channel minimal 44 px, dan target sentuh pada kontrol penting.
+- [x] Render channel dari template; gabungkan meter channel/master di satu canvas.
+- [ ] Verifikasi tampilan/operasi pada perangkat nyata lebar 320/375 px, tablet, dan desktop; cocokkan label/visual dengan referensi primer.
 
-## Fase G — Performa dan QA
+## Fase G — Performa dan QA [x]
 
-- [ ] Ukur dan dokumentasikan latency input-ke-output, sample rate, buffer, CPU, dan kondisi perangkat/browser pada desktop serta HP.
-- [ ] Target awal desktop: latency terukur <20 ms pada 48 kHz/128-frame jika browser/perangkat mengizinkan; catat pengecualian dan jangan mengklaim hasil lintas-perangkat tanpa pengukuran.
-- [ ] Jalankan tes respons frekuensi dan kurva kompresi, bypass A/B level-matched, stress 8 channel + semua FX, serta uji sesi panjang tanpa glitch/error.
-- [ ] Verifikasi driver scan, FFT/spectrum, `setSinkId`, input file, pergantian perangkat, dan fallback AudioWorklet pada browser yang didukung.
-- [ ] Catat matriks browser/perangkat, hasil uji, bug tersisa, dan regresi sebelum rilis.
+- [x] Tambahkan runner dependency-free yang menjalankan `node --check` untuk JavaScript di `scripts/` dan `tests/`, lalu tes respons DN360, kurva dbx 160A, SPX990, dan limiter.
+- [x] Uji browser standby: tanpa page errors; panic mute toggle; render 24 channel/24 kartu routing/AUX 3; pulihkan preferensi channel setelah tes.
+- [x] Pastikan latency hint `interactive`, AudioWorklet untuk DSP berkelanjutan, fallback native, dan parameter/audio buffers tanpa alokasi per-sampel.
+- [x] Validasi akhir: `node tests/run-tests.js` lulus untuk seluruh syntax dan empat tes DSP; browser standby 8 channel bebas page error.
+- [ ] Ukur latency, CPU, sample rate/buffer, perilaku fallback dan dropout pada desktop/HP; target awal <20 ms pada 48 kHz/128 frame jika perangkat mengizinkan.
+- [ ] Uji sinyal nyata untuk limiter/panic, bypass A/B, overload/feedback; lakukan stress semua FX dan sesi panjang berjam-jam.
+- [ ] Uji driver scan, FFT, `setSinkId`, input file, pergantian perangkat, AudioWorklet/fallback lintas-browser secara manual.
+- [ ] Catat matriks perangkat/browser dan regresi; verifikasi manual/unit referensi sebelum menyebut hardware-accurate atau siap untuk live sound.

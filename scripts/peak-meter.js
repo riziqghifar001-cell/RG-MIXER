@@ -5,7 +5,7 @@
   var CH_PEAK_DBFS = -3;      // CH1/CH2: pre-fader, setelah EQ (titik untuk atur GAIN)
   var MASTER_PEAK_DBFS = -3;  // MASTER: sinyal final sebelum ke speaker/driver
   var HOLD_MS = 400;          // lampu menahan nyala minimal sekian ms
-  var FFT = 4096;
+  var FFT = 1024;
   var thrCh = Math.pow(10, CH_PEAK_DBFS / 20);
   var thrMaster = Math.pow(10, MASTER_PEAK_DBFS / 20);
   var buf = new Float32Array(FFT);

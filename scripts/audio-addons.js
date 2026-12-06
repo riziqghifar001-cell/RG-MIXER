@@ -17,11 +17,10 @@
   }
   // Lepas stream mikrofon/sistem saat tab ditutup
   window.addEventListener('pagehide', function () {
-    try {
-      Object.values(dsp.ch || {}).forEach(function (c) {
-        if (c && c.activeStream) c.activeStream.getTracks().forEach(function (t) { t.stop(); });
-      });
-    } catch (err) {}
+    Object.values(dsp.ch || {}).forEach(function (c) {
+      if (c && c.activeStream) c.activeStream.getTracks().forEach(function (t) { t.stop(); });
+    });
+    if (dsp.talkbackStream) dsp.talkbackStream.getTracks().forEach(function (track) { track.stop(); });
   });
   // Error promise yang lolos ditampilkan sebagai toast, tidak diam
   window.addEventListener('unhandledrejection', function (e) {

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DN360 Web Audio Response Test</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 48rem; padding: 0 1rem; background: #111827; color: #f9fafb; }
+    #result { white-space: pre-wrap; font-family: ui-monospace, monospace; }
+    .pass { color: #86efac; }
+    .fail { color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <h1>DN360 filter response</h1>
+  <p>Measures native band-center and off-center response, combined EQ, and rendered bypass A/B at 48 kHz. This checks the Web Audio model, not hardware equivalence.</p>
+  <pre id="result" role="status">Running…</pre>
+  <script src="../scripts/fx/dn360.js"></script>
+  <script src="dn360-response.js"></script>
+</body>
+</html>

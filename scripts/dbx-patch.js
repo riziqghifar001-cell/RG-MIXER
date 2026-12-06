@@ -1,29 +1,17 @@
 
-/* ZQ_DBX160A_PATCH: dbx 160A mengikuti hardware - ratio 1:1..inf..-1:1 (INFINITY+), SLAVE, DISPLAY INPUT/OUTPUT, 3 LED threshold, 19 LED level, 12 LED G/R */
+/* ZQ_DBX160A_PATCH: dbx 160A controls, SLAVE, DISPLAY INPUT/OUTPUT and meters. */
 (function () {
   'use strict';
   var LVL = [-40, -30, -20, -15, -10, -8, -6, -5, -4, -3, -2, -1, 0, 1, 2, 4, 6, 10, 20];
   var GRS = [40, 30, 20, 15, 10, 8, 6, 5, 4, 3, 2, 1];
-  var SLOPES = [1, 1 / 2, 1 / 3, 1 / 4, 1 / 6, 1 / 10, 0, -1 / 5, -1 / 2, -1]; // 1:1 2:1 3:1 4:1 6:1 10:1 inf -5:1 -2:1 -1:1
-  var DEF_POS = 3 / 9;      // 4:1
+  var DEF_POS = 3 / 7;      // 4:1
   var METER_CAL_DB = 0;     // kalibrasi meter (hardware: trimpot belakang). 0 = skala meter langsung dBu
   var OE_HALF = 10;         // setengah lebar OverEasy (dB), harus sama dengan lebar knee worklet (20 dB)
   var lvlDots = [], grDots = [], dispLvl = -90, lastT = 0;
 
   function $(id) { return document.getElementById(id); }
 
-  function ratioFromPos(p) {
-    p = Math.max(0, Math.min(1, p));
-    var u = p * 9, k = Math.min(8, Math.floor(u)), f = u - k;
-    var s = SLOPES[k] + (SLOPES[k + 1] - SLOPES[k]) * f, R, label;
-    if (Math.abs(s) < 0.01) { R = 100; label = '\u221E : 1'; }
-    else {
-      R = 1 / s;
-      if (R >= 19.5) { R = 100; label = '\u221E : 1'; }
-      else label = (R < 0 ? '-' : '') + Math.abs(R).toFixed(1) + ' : 1';
-    }
-    return { R: R, label: label };
-  }
+  function ratioFromPos(p) { return RGDbx160A.ratioFromPosition(p); }
 
   var origApply = window.applyDbxParameters;
   window.applyDbxParameters = function () {
@@ -33,7 +21,7 @@
     var now = audioCtx.currentTime, d = state.dbx, on = state.compressorOn, comp = on && !d.slave;
     n.threshold.setTargetAtTime(comp ? d.threshold : 0, now, 0.015);
     n.ratio.setTargetAtTime(comp ? d.ratio : 1, now, 0.015);
-    n.knee.setTargetAtTime(d.overEasy ? 18 : 0, now, 0.015);
+    n.knee.setTargetAtTime(d.overEasy ? OE_HALF * 2 : 0, now, 0.015);
     dsp.compMakeupGain.gain.setTargetAtTime(on ? dbToGain(d.outputGain) : 1, now, 0.015);
   };
 
@@ -169,7 +157,14 @@
     var lvlIn = -90, gr = 0;
     if (live) {
       if (n.gr !== undefined) { lvlIn = n.lvl; gr = (state.compressorOn && !d.slave) ? n.gr : 0; }
-      else { gr = state.compressorOn ? -(n.reduction || 0) : 0; }
+      else {
+        var analyser = dsp.dbxInputAnalyser, samples = dsp.dbxInputData;
+        if (analyser && samples) {
+          analyser.getFloatTimeDomainData(samples);
+          lvlIn = RGDbx160A.measureLevelDbu(samples);
+        }
+        gr = (state.compressorOn && !d.slave) ? -(n.reduction || 0) : 0;
+      }
     }
     if (gr < 0) gr = 0;
     var lvlOut = state.compressorOn ? lvlIn - gr + d.outputGain : lvlIn;

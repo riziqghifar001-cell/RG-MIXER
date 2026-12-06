@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dbx 160A Browser Fallback Test</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 48rem; padding: 0 1rem; background: #111827; color: #f9fafb; }
+    #result { white-space: pre-wrap; font-family: ui-monospace, monospace; }
+    .pass { color: #86efac; }
+    .fail { color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <h1>dbx 160A fallback response</h1>
+  <p>Checks the browser-native DynamicsCompressorNode fallback and unity bypass. This is not a hardware-equivalence test.</p>
+  <pre id="result" role="status">Running…</pre>
+  <script src="dbx160a-response.js"></script>
+</body>
+</html>
