@@ -9,7 +9,7 @@
   var thrCh = Math.pow(10, CH_PEAK_DBFS / 20);
   var thrMaster = Math.pow(10, MASTER_PEAK_DBFS / 20);
   var buf = new Float32Array(FFT);
-  var holdUntil = { ch1: 0, ch2: 0, master: 0 };
+  var holdUntil = { master: 0 };
   var lastRead = new WeakMap();
   var masterTap = null;
 
@@ -61,11 +61,16 @@
     var nowMs = performance.now();
     var live = typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'running' && dsp && dsp.masterGain;
     if (!live) {
-      holdUntil.ch1 = holdUntil.ch2 = holdUntil.master = 0;
-      ['ch1', 'ch2', 'master'].forEach(function (k) { paint('clip-' + k, false); });
+      Object.keys(dsp.ch || {}).forEach(function (ch) {
+        holdUntil['ch' + ch] = 0;
+        paint('clip-ch' + ch, false);
+      });
+      holdUntil.master = 0;
+      paint('clip-master', false);
       return;
     }
-    [1, 2].forEach(function (ch) {
+    Object.keys(dsp.ch || {}).forEach(function (key) {
+      var ch = Number(key);
       var c = dsp.ch[ch];
       var hit = false;
       if (c && c.eqHigh) {

@@ -25,7 +25,7 @@
             <h1 class="text-sm sm:text-lg font-extrabold tracking-wide text-amber-400 leading-none">
               RG Mixer
             </h1>
-            <span id="audio-engine-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-800 text-zinc-400 border border-zinc-700">
+            <span id="audio-engine-badge" role="status" aria-live="polite" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-800 text-zinc-400 border border-zinc-700">
               <span id="engine-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
               <span id="engine-status-text">STANDBY</span>
             </span>
@@ -58,7 +58,8 @@
           FLAT 0dB
         </button>
         <button id="btn-power-audio" onclick="toggleAudioEngine()"
-          class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition active:scale-95" type="button">
+          class="audio-power-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition active:scale-95" type="button"
+          aria-pressed="false" aria-label="Aktifkan audio" title="Aktifkan atau jeda mesin audio">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
           </svg>
@@ -82,63 +83,21 @@
          VIEW 1: CORE MIXER CONSOLE
          =================================================================== -->
     <section id="view-mixer" class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-stretch">
-      <div class="lg:col-span-8 grid grid-cols-3 gap-2 sm:gap-3">
-
-        <!-- CHANNEL 1 -->
-        <div id="channel-strip-1" onpointerdown="selectFocusTarget('ch1')" class="strip-bg rounded-xl p-1.5 sm:p-2 flex flex-col justify-between relative transition-all cursor-pointer">
-          <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 left-1.5 opacity-75"></div>
-          <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 right-1.5 opacity-75"></div>
-          <div class="channel-strip-header flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
-            <span class="font-black text-xs sm:text-sm tracking-wider text-zinc-100 drop-shadow">CH 1</span>
-            <div class="flex items-center gap-1">
-              <span class="text-[9px] font-bold text-zinc-400">PEAK</span>
-              <span id="clip-ch1" class="w-2.5 h-2.5 rounded-full bg-red-950 border border-red-900 transition-colors"></span>
-            </div>
+      <div class="lg:col-span-8 flex flex-col gap-2 sm:gap-3 min-w-0">
+        <div class="mixer-console-toolbar flex items-center justify-between gap-2">
+          <div>
+            <span class="mixer-console-brand">YAMAHA</span>
+            <span class="mixer-console-model">MC2404 II • 8 CHANNEL</span>
           </div>
-
-          <div id="knobs-ch1" class="channel-control-sections flex flex-col my-1"></div>
-
-          <div class="channel-switches flex items-center justify-center gap-3 my-2">
-            <button id="mute-ch1" onclick="toggleMute(1)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition" type="button">
-              MUTE
-            </button>
-            <button id="solo-ch1" onclick="toggleSolo(1)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-amber-900/70 bg-gradient-to-b from-amber-950/60 to-black text-amber-400 shadow-inner hover:bg-amber-900/40 transition" type="button">
-              SOLO
-            </button>
+          <div class="flex items-center gap-1">
+            <span class="mixer-zoom-label">STRIP SIZE</span>
+            <button type="button" class="mixer-zoom-btn" onclick="setMixerZoom(-0.1)" aria-label="Perkecil channel strip" title="Perkecil strip">−</button>
+            <span id="mixer-zoom-value" class="mixer-zoom-value">100%</span>
+            <button type="button" class="mixer-zoom-btn" onclick="setMixerZoom(0.1)" aria-label="Perbesar channel strip" title="Perbesar strip">+</button>
           </div>
-
-          <div id="fader-box-1" class="mt-1"></div>
         </div>
-
-        <!-- CHANNEL 2 -->
-        <div id="channel-strip-2" onpointerdown="selectFocusTarget('ch2')" class="strip-bg rounded-xl p-1.5 sm:p-2 flex flex-col justify-between relative transition-all cursor-pointer">
-          <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 left-1.5 opacity-75"></div>
-          <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 right-1.5 opacity-75"></div>
-          <div class="channel-strip-header flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
-            <span class="font-black text-xs sm:text-sm tracking-wider text-zinc-100 drop-shadow">CH 2</span>
-            <div class="flex items-center gap-1">
-              <span class="text-[9px] font-bold text-zinc-400">PEAK</span>
-              <span id="clip-ch2" class="w-2.5 h-2.5 rounded-full bg-red-950 border border-red-900 transition-colors"></span>
-            </div>
-          </div>
-
-          <div id="knobs-ch2" class="channel-control-sections flex flex-col my-1"></div>
-
-          <div class="channel-switches flex items-center justify-center gap-3 my-2">
-            <button id="mute-ch2" onclick="toggleMute(2)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition" type="button">
-              MUTE
-            </button>
-            <button id="solo-ch2" onclick="toggleSolo(2)"
-              class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-amber-900/70 bg-gradient-to-b from-amber-950/60 to-black text-amber-400 shadow-inner hover:bg-amber-900/40 transition" type="button">
-              SOLO
-            </button>
-          </div>
-
-          <div id="fader-box-2" class="mt-1"></div>
-        </div>
+        <div class="overflow-x-auto mixer-strip-scroll">
+          <div id="channel-strip-grid" class="channel-strip-grid">
 
         <!-- MASTER BUS -->
         <div id="master-strip" onpointerdown="selectFocusTarget('master')" class="strip-bg rounded-xl p-1.5 sm:p-2 flex flex-col justify-between relative transition-all cursor-pointer">
@@ -169,7 +128,8 @@
 
           <div id="fader-box-master" class="mt-2"></div>
         </div>
-
+          </div>
+        </div>
       </div>
 
       <!-- RIGHT PANEL: FLEXIBLE WINDOWS / VIRTUAL CABLE AUDIO DEVICE ROUTING -->
@@ -180,69 +140,14 @@
             <h2 class="text-xs font-extrabold tracking-wider text-zinc-200 flex items-center gap-1.5">
               <span class="text-amber-400">🎛️</span> FLEXIBLE INPUT ROUTING
             </h2>
-            <button onclick="scanAudioHardware(true)"
+            <button onclick="scanAudioHardware(true)" title="Minta izin mikrofon untuk membaca nama perangkat, lalu perbarui daftar input/output."
+              aria-label="Scan perangkat audio"
               class="px-2 py-0.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] font-mono-tech font-bold text-amber-400 transition active:scale-95" type="button">
               ↻ SCAN DRIVER
             </button>
           </div>
 
-          <!-- CH 1 INPUT ROUTING -->
-          <div id="routing-box-ch1" class="bg-zinc-950/60 border border-amber-500/70 rounded-xl p-2.5 transition-all">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] font-extrabold tracking-wider text-amber-400">CH 1 INPUT DRIVER</span>
-              <span id="ch1-file-name" class="text-[10px] font-mono-tech text-zinc-300 truncate max-w-[165px]">Synth Loop A</span>
-            </div>
-
-            <div class="grid grid-cols-4 gap-1 mb-2" id="source-list-1"></div>
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <p class="text-[9px] text-zinc-500">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
-              <button id="btn-file-play-1" onclick="toggleFilePlayback(1)" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold" type="button">PUTAR</button>
-            </div>
-
-            <div id="hw-in-box-1" class="hidden space-y-1.5">
-              <select id="hw-in-select-1" onchange="bindHardwareInputDevice(1, this.value)"
-                class="hw-select w-full bg-zinc-900 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 pr-7 text-[11px] font-mono-tech text-zinc-100 outline-none">
-              </select>
-              <div class="flex items-center justify-between text-[9px] font-mono-tech text-zinc-400 px-0.5">
-                <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" id="raw-audio-1" checked onchange="rebindHardwareInput(1)" class="accent-amber-500 rounded" />
-                  <span>Raw Audio (No AGC/Echo)</span>
-                </label>
-                <span class="text-emerald-400">Direct Stream</span>
-              </div>
-            </div>
-
-            <input type="file" id="file-input-1" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.weba,.webm" class="hidden" onchange="handleFileUpload(1, event)" />
-          </div>
-
-          <!-- CH 2 INPUT ROUTING -->
-          <div id="routing-box-ch2" class="hidden bg-zinc-950/60 border border-amber-500/70 rounded-xl p-2.5 transition-all">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[10px] font-extrabold tracking-wider text-amber-400">CH 2 INPUT DRIVER</span>
-              <span id="ch2-file-name" class="text-[10px] font-mono-tech text-zinc-300 truncate max-w-[165px]">Bass Groove B</span>
-            </div>
-
-            <div class="grid grid-cols-4 gap-1 mb-2" id="source-list-2"></div>
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <p class="text-[9px] text-zinc-500">File audio: MP3, WAV, M4A, AAC, OGG, FLAC, dan format lain yang didukung browser.</p>
-              <button id="btn-file-play-2" onclick="toggleFilePlayback(2)" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold" type="button">PUTAR</button>
-            </div>
-
-            <div id="hw-in-box-2" class="hidden space-y-1.5">
-              <select id="hw-in-select-2" onchange="bindHardwareInputDevice(2, this.value)"
-                class="hw-select w-full bg-zinc-900 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 pr-7 text-[11px] font-mono-tech text-zinc-100 outline-none">
-              </select>
-              <div class="flex items-center justify-between text-[9px] font-mono-tech text-zinc-400 px-0.5">
-                <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input type="checkbox" id="raw-audio-2" checked onchange="rebindHardwareInput(2)" class="accent-amber-500 rounded" />
-                  <span>Raw Audio (No AGC/Echo)</span>
-                </label>
-                <span class="text-emerald-400">Direct Stream</span>
-              </div>
-            </div>
-
-            <input type="file" id="file-input-2" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.weba,.webm" class="hidden" onchange="handleFileUpload(2, event)" />
-          </div>
+          <div id="input-routing-channels" class="space-y-2 max-h-[360px] overflow-y-auto pr-1"></div>
         </div>
 
         <!-- FLEXIBLE OUTPUT MASTER ROUTING -->
@@ -252,7 +157,7 @@
               <h2 class="text-xs font-extrabold tracking-wider text-zinc-200 flex items-center gap-1.5">
                 <span class="text-amber-400">🔊</span> OUTPUT MASTER DEVICE
               </h2>
-              <span id="sink-support-badge" class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span id="sink-support-badge" role="status" class="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" title="Status pemilihan output audio">
                 setSinkId READY
               </span>
             </div>
@@ -628,10 +533,9 @@
           </div>
 
           <div class="px-4 py-2.5 bg-zinc-950/90 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2" title="Geser knob Threshold, Ratio & Output Gain. Double-click pada knob untuk reset.">
               <span class="font-extrabold text-xs text-amber-400">DBX 160A</span>
               <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">MASTER / INSERT</span>
-              <span class="text-[11px] text-zinc-400">Geser knob Threshold, Ratio & Output Gain • Double-click untuk default.</span>
             </div>
             <button id="btn-toggle-comp" onclick="toggleCompressor()"
               class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition" type="button">
@@ -641,7 +545,7 @@
         </div>
 
         <!-- UNIT 3: YAMAHA SPX990 MULTI-EFFECTS PROCESSOR (1U FULL WIDTH RACK) -->
-        <div class="spx990-chassis rounded-xl overflow-hidden">
+        <div class="spx990-chassis rounded-xl overflow-hidden" title="Pilih preset dengan tombol PROG. Atur jumlah efek melalui knob AUX 1/2 di mixer.">
           <div class="overflow-x-auto">
             <div class="min-w-[860px] px-4 py-3 flex items-center justify-between gap-3 border-b border-zinc-800">
               <!-- ZQ-SPX-REF --><div class="spxr">
@@ -691,10 +595,9 @@
           </div>
 
           <div class="px-4 py-2.5 bg-zinc-950/90 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2" title="Pilih preset reverb, delay, chorus, atau flanger; kirim sinyal ke AUX 1/2 dari channel mixer.">
               <span class="font-extrabold text-xs text-amber-400">YAMAHA SPX990</span>
               <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">AUX / MASTER FX</span>
-              <span class="text-[11px] text-zinc-400">Pilih preset reverb/delay atau naikkan knob AUX 1 / AUX 2 pada channel mixer.</span>
             </div>
             <button id="btn-toggle-reverb" onclick="toggleReverb()"
               class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition" type="button">
@@ -738,8 +641,8 @@
         </div>
       </div>
 
-      <div id="rear-banner-msg" class="text-center text-[11px] font-mono-tech text-amber-300 bg-zinc-950/90 border border-zinc-800 rounded-xl py-1.5 px-3">
-        Tap atau drag antar jack untuk menyambung kabel • Klik kabel / konektor untuk melepas
+      <div id="rear-banner-msg" title="Tap atau drag antar jack untuk menyambung kabel. Klik kabel atau konektor untuk melepas." class="text-center text-[11px] font-mono-tech text-amber-300 bg-zinc-950/90 border border-zinc-800 rounded-xl py-1.5 px-3">
+        PATCHBAY • READY
       </div>
 
       <div class="overflow-x-auto rounded-2xl rack-chassis-frame">
@@ -1120,11 +1023,15 @@
 
   </main>
 
-  <script src="scripts/app.js"></script>
-<script src="scripts/audio-addons.js"></script><script src="scripts/dsp-upgrades.js"></script>
-<script src="scripts/peak-meter.js"></script>
-<script src="scripts/dbx-patch.js"></script>
-<script src="scripts/mobile-audio.js"></script>
+  <script src="scripts/ui/knob.js"></script>
+  <script src="scripts/fx/dn360.js"></script>
+  <script src="scripts/fx/dbx160a.js"></script>
+  <script src="scripts/fx/spx990.js"></script>
+  <script src="scripts/mixer-core.js"></script>
+  <script src="scripts/audio-addons.js"></script>
+  <script src="scripts/peak-meter.js"></script>
+  <script src="scripts/dbx-patch.js"></script>
+  <script src="scripts/mobile-audio.js"></script>
 </body>
 </html>
 

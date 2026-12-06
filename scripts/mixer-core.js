@@ -1,24 +1,34 @@
 
-    const DN360_FREQS = [
-      25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200,
-      250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000,
-      2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000
+    const DN360_FREQS = RGDN360.frequencies;
+    const SPX990_PRESETS = RGSPX990.presets;
+
+    const CHANNEL_COUNT = 8;
+    const CHANNEL_IDS = Array.from({ length: CHANNEL_COUNT }, (_, index) => index + 1);
+    const CHANNEL_SOURCES = [
+      { id: 'none', label: 'Off', icon: '⏻' },
+      { id: 'internal', label: 'Synth', icon: '🎵' },
+      { id: 'file', label: 'File', icon: '📁' },
+      { id: 'driver', label: 'Driver', icon: '🔌' },
+      { id: 'system', label: 'Capture', icon: '🖥️' }
     ];
 
-    const SPX990_PRESETS = [
-      { num: '88', name: 'AMBIENCE', sub: 'Reverb2', detail: 'C40  C41  C22  C21', time: 0.24, fb: 0.36 },
-      { num: '01', name: 'HALL REVERB', sub: 'LargeHall', detail: 'REV 2.4s • PRE 28ms', time: 0.38, fb: 0.48 },
-      { num: '02', name: 'VOCAL PLATE', sub: 'Plate1', detail: 'REV 1.6s • HI-DAMP 8k', time: 0.29, fb: 0.40 },
-      { num: '03', name: 'STEREO DELAY', sub: 'TempoDly', detail: 'DLY 360ms • FB 35%', time: 0.36, fb: 0.35 },
-      { num: '04', name: 'SYMPHONIC', sub: 'Chorus', detail: 'MOD 0.8Hz • DEPTH 45%', time: 0.032, fb: 0.25 }
-    ];
+    function createChannelState(ch) {
+      return {
+        gain: 0, hpfOn: false, hpfFreq: 80, high: 0,
+        hiMidFreq: 3000, hiMidGain: 0, loMidFreq: 400, loMidGain: 0,
+        low: 0, aux1: -60, aux2: -60, pan: 0, faderDb: 0,
+        mute: false, solo: false, source: ch <= 2 ? 'internal' : 'none',
+        inputDeviceId: 'default',
+        sourceLabel: ch === 1 ? 'Synth Loop A' : ch === 2 ? 'Bass Groove B' : 'No input'
+      };
+    }
 
     const state = {
       audioStarted: false,
       activeTab: 'mixer',
       eqxBypass: false,
-      compressorOn: false,
-      reverbOn: false,
+      compressorOn: true,
+      reverbOn: true,
       dbx: {
         threshold: -18,
         ratio: 4,
@@ -45,8 +55,8 @@
         'pwr-unit2': true
       },
       dn360: {
-        a: { scale: 12, hpf30: false, levelDb: 0, bands: new Array(30).fill(0) },
-        b: { scale: 12, hpf30: false, levelDb: 0, bands: new Array(30).fill(0) }
+        a: { scale: 12, hpf30: false, levelDb: 0, bands: new Array(DN360_FREQS.length).fill(0) },
+        b: { scale: 12, hpf30: false, levelDb: 0, bands: new Array(DN360_FREQS.length).fill(0) }
       },
       cables: [
         { from: 'src_ch1', to: 'mix_line1', color: '#f59e0b' },
@@ -58,28 +68,28 @@
         { from: 'spx_out_r', to: 'mix_ret_r', color: '#2dd4bf' },
         { from: 'mix_out_l', to: 'sys_in_l', color: '#22c55e' },
         { from: 'mix_out_r', to: 'sys_in_r', color: '#22c55e' }
-      ],      channels: {
-        1: {
-          gain: 0, high: 0, hiMidFreq: 3000, hiMidGain: 0, loMidFreq: 400, loMidGain: 0, low: 0, aux1: -60, aux2: -60, pan: 0,
-          faderDb: 0, mute: false, solo: false, source: 'internal', inputDeviceId: 'default'
-        },
-        2: {
-          gain: 0, high: 0, hiMidFreq: 3000, hiMidGain: 0, loMidFreq: 400, loMidGain: 0, low: 0, aux1: -60, aux2: -60, pan: 0,
-          faderDb: 0, mute: false, solo: false, source: 'internal', inputDeviceId: 'default'
-        }
-      },
+      ],
+      channels: CHANNEL_IDS.reduce((channels, ch) => {
+        channels[ch] = createChannelState(ch);
+        return channels;
+      }, {}),
       master: {
         faderDb: 0
       }
     };
 
     let audioCtx = null;
+    let audioInitializationError = '';
     const dsp = {
-      ch: { 1: {}, 2: {} },
+      ch: CHANNEL_IDS.reduce((channels, ch) => {
+        channels[ch] = {};
+        return channels;
+      }, {}),
       masterGain: null,
       outputLevelGain: null,
       compressor: null,
       compMakeupGain: null,
+      outputSinkId: 'default',
       reverbInputGain: null,
       reverbDelay: null,
       reverbFeedback: null,
@@ -91,9 +101,94 @@
       internalTimer: null
     };
 
+    function renderChannelStrips() {
+      const grid = document.getElementById('channel-strip-grid');
+      const master = document.getElementById('master-strip');
+      grid.querySelectorAll('[data-mixer-channel]').forEach(strip => strip.remove());
+
+      CHANNEL_IDS.forEach(ch => {
+        const strip = document.createElement('div');
+        strip.id = `channel-strip-${ch}`;
+        strip.dataset.mixerChannel = String(ch);
+        strip.className = 'strip-bg channel-strip rounded-xl p-1.5 sm:p-2 flex flex-col justify-between relative transition-all cursor-pointer';
+        strip.setAttribute('onpointerdown', `selectFocusTarget('ch${ch}')`);
+        strip.innerHTML = `
+          <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 left-1.5 opacity-75"></div>
+          <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 right-1.5 opacity-75"></div>
+          <div class="phillips-screw !w-2.5 !h-2.5 absolute bottom-1.5 left-1.5 opacity-75"></div>
+          <div class="phillips-screw !w-2.5 !h-2.5 absolute bottom-1.5 right-1.5 opacity-75"></div>
+          <div class="channel-strip-header flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
+            <span class="font-black text-xs sm:text-sm tracking-wider text-zinc-100 drop-shadow">CH ${ch}</span>
+            <div class="flex items-center gap-1"><span class="text-[9px] font-bold text-zinc-400">PEAK</span><span id="clip-ch${ch}" class="w-2.5 h-2.5 rounded-full bg-red-950 border border-red-900 transition-colors"></span></div>
+          </div>
+          <div class="channel-hpf-row flex items-center justify-between px-1">
+            <span class="text-[9px] font-bold tracking-wider text-zinc-400">HPF</span>
+            <button id="hpf-ch${ch}" onclick="toggleChannelHpf(${ch})" class="channel-hpf-btn" type="button" aria-pressed="false">OFF</button>
+          </div>
+          <div id="knobs-ch${ch}" class="channel-control-sections grid grid-cols-2 gap-y-1 my-1"></div>
+          <div class="channel-meter-wrap flex items-center justify-center gap-1 my-1" aria-label="CH ${ch} level meter">
+            <span class="text-[7px] font-mono-tech text-zinc-500">SIG</span><div id="channel-meter-${ch}" class="channel-meter"></div>
+          </div>
+          <div class="channel-switches flex items-center justify-center gap-3 my-2">
+            <button id="mute-ch${ch}" onclick="toggleMute(${ch})" class="channel-switch mute-switch" type="button" aria-pressed="false">MUTE</button>
+            <button id="solo-ch${ch}" onclick="toggleSolo(${ch})" class="channel-switch solo-switch" type="button" aria-pressed="false">PFL</button>
+          </div>
+          <div id="fader-box-${ch}" class="mt-1"></div>
+          <div class="channel-panel-mark">YAMAHA • MC2404 II</div>
+        `;
+        const meter = strip.querySelector(`#channel-meter-${ch}`);
+        for (let i = 0; i < 12; i++) {
+          const led = document.createElement('span');
+          led.className = 'channel-meter-led';
+          meter.appendChild(led);
+        }
+        grid.insertBefore(strip, master);
+      });
+    }
+
+    let mixerStripZoom = 1;
+    function setMixerZoom(delta) {
+      mixerStripZoom = Math.max(0.8, Math.min(1.4, mixerStripZoom + delta));
+      const grid = document.getElementById('channel-strip-grid');
+      grid.style.setProperty('--mixer-strip-width', `${180 * mixerStripZoom}px`);
+      document.getElementById('mixer-zoom-value').textContent = `${Math.round(mixerStripZoom * 100)}%`;
+    }
+
+    function createInputRoutingUI() {
+      const root = document.getElementById('input-routing-channels');
+      root.innerHTML = '';
+      CHANNEL_IDS.forEach(ch => {
+        const card = document.createElement('div');
+        card.id = `routing-box-ch${ch}`;
+        card.className = 'channel-routing-card bg-zinc-950/60 border border-zinc-800 rounded-xl p-2.5 transition-all';
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-extrabold tracking-wider text-amber-400">CH ${ch} INPUT</span>
+            <span id="ch${ch}-file-name" class="text-[10px] font-mono-tech text-zinc-300 truncate max-w-[165px]"></span>
+          </div>
+          <div class="grid grid-cols-5 gap-1 mb-2" id="source-list-${ch}"></div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <button id="btn-file-play-${ch}" onclick="toggleFilePlayback(${ch})" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold" type="button">PUTAR</button>
+          </div>
+          <div id="hw-in-box-${ch}" class="hidden space-y-1.5">
+            <select id="hw-in-select-${ch}" onchange="bindHardwareInputDevice(${ch}, this.value)" class="hw-select w-full bg-zinc-900 border border-zinc-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 pr-7 text-[11px] font-mono-tech text-zinc-100 outline-none"></select>
+            <div class="flex items-center justify-between text-[9px] font-mono-tech text-zinc-400 px-0.5">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" id="raw-audio-${ch}" checked onchange="rebindHardwareInput(${ch})" class="accent-amber-500 rounded" />
+                <span>Raw Audio (No AGC/Echo)</span>
+              </label><span class="text-emerald-400">Direct Stream</span>
+            </div>
+          </div>
+          <input type="file" id="file-input-${ch}" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.weba,.webm" class="hidden" onchange="handleFileUpload(${ch}, event)" />
+        `;
+        root.appendChild(card);
+      });
+    }
+
     function initUI() {
       const knobSpecs = [
-        { key: 'gain', label: 'GAIN', min: -60, max: 20, defaultVal: 0, unit: ' dB', leftTag: '-60', rightTag: '+20' },
+        { key: 'gain', label: 'TRIM', min: -60, max: 20, defaultVal: 0, unit: ' dB', leftTag: '-60', rightTag: '+20' },
+        { key: 'hpfFreq', label: 'HPF Hz', min: 20, max: 300, defaultVal: 80, unit: ' Hz', leftTag: '20', rightTag: '300' },
         { key: 'high', label: 'HIGH', min: -15, max: 15, defaultVal: 0, unit: ' dB', leftTag: '-15', rightTag: '+15' },
         { key: 'hiMidFreq', label: 'H-MID FRQ', min: 600, max: 10000, defaultVal: 3000, unit: 'Hz', leftTag: '600', rightTag: '10k' },
         { key: 'hiMidGain', label: 'H-MID GN',  min: -15, max: 15, defaultVal: 0, unit: ' dB', leftTag: '-15', rightTag: '+15' },
@@ -105,7 +200,10 @@
         { key: 'pan',  label: 'PAN',  min: -1, max: 1, defaultVal: 0, unit: '', leftTag: 'L', rightTag: 'R' }
       ];
 
-      [1, 2].forEach(ch => {
+      renderChannelStrips();
+      createInputRoutingUI();
+
+      CHANNEL_IDS.forEach(ch => {
         const container = document.getElementById(`knobs-ch${ch}`);
         container.innerHTML = '';
         knobSpecs.forEach(spec => {
@@ -120,6 +218,7 @@
             applyChannelGain(ch);
           })
         );
+        updateChannelHpf(ch);
       });
 
       const masterBox = document.getElementById('fader-box-master');
@@ -144,10 +243,12 @@
       initOutboardRackUI();
       renderSourceLists();
       renderOutputDevices();
+      updateOutputSupportUI();
       applyFocusTargetUI();
       renderDN360();
       updatePatchStatus();
       scanAudioHardware(false);
+      updatePowerUI();
     }
 
     function initOutboardRackUI() {
@@ -210,50 +311,24 @@
       });
 
       updateSpxLcd();
+      syncCompressorUi();
+      syncReverbUi();
     }
 
-    function bindGenericKnob(elId, min, max, initialVal, defaultVal, onChange) {
-      const el = document.getElementById(elId);
-      if (!el) return;
-      let current = initialVal;
-      let startY = 0;
-      let startVal = initialVal;
-
-      function updateAngle(v) {
-        const norm = (v - min) / (max - min);
-        const deg = -135 + norm * 270;
-        el.style.transform = `rotate(${deg}deg)`;
-      }
-      updateAngle(current);
-
-      el.onpointerdown = (e) => {
-        e.preventDefault();
-        el.setPointerCapture(e.pointerId);
-        startY = e.clientY;
-        startVal = current;
-      };
-      el.onpointermove = (e) => {
-        if (!el.hasPointerCapture(e.pointerId)) return;
-        const delta = startY - e.clientY;
-        current = Math.max(min, Math.min(max, startVal + (delta / 110) * (max - min)));
-        updateAngle(current);
-        onChange(current);
-      };
-      el.ondblclick = () => {
-        current = defaultVal;
-        updateAngle(current);
-        onChange(current);
-      };
+    function bindGenericKnob(...args) {
+      RGKnob.bindGenericKnob(...args);
     }
 
     function setUnityFlatAll() {
-      [1, 2].forEach(ch => {
+      CHANNEL_IDS.forEach(ch => {
         Object.assign(state.channels[ch], {
-          gain: 0, high: 0, hiMidFreq: 3000, hiMidGain: 0, loMidFreq: 400, loMidGain: 0, low: 0, aux1: -60, aux2: -60, pan: 0, faderDb: 0
+          gain: 0, hpfOn: false, hpfFreq: 80, high: 0, hiMidFreq: 3000, hiMidGain: 0,
+          loMidFreq: 400, loMidGain: 0, low: 0, aux1: -60, aux2: -60, pan: 0, faderDb: 0
         });
-        ['gain', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'pan'].forEach(k => {
+        ['gain', 'hpfFreq', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'pan'].forEach(k => {
           updateChannelDSPParam(ch, k, state.channels[ch][k]);
         });
+        updateChannelHpf(ch);
         applyChannelGain(ch);
       });
       state.master.faderDb = 0;
@@ -290,6 +365,10 @@
       const svg = document.createElementNS(svgNS, 'svg');
       svg.setAttribute('viewBox', '0 0 64 64');
       svg.setAttribute('class', 'analog-knob w-10 h-10 sm:w-11 sm:h-11 overflow-visible');
+      svg.setAttribute('role', 'slider');
+      svg.setAttribute('tabindex', '0');
+      svg.setAttribute('aria-valuemin', String(spec.min));
+      svg.setAttribute('aria-valuemax', String(spec.max));
 
       const uid = `knob_${ch}_${spec.key}`;
       const defs = document.createElementNS(svgNS, 'defs');
@@ -454,6 +533,10 @@
           const sign = val > 0 ? '+' : '';
           readout.textContent = `${sign}${val.toFixed(1)}${spec.unit}`;
         }
+        svg.setAttribute('aria-valuenow', String(Number(val.toFixed(2))));
+        svg.setAttribute('aria-valuetext', `${spec.label}: ${readout.textContent}`);
+        svg.setAttribute('aria-label', `${spec.label}: ${readout.textContent}`);
+        svg.setAttribute('title', `${spec.label}: ${readout.textContent} • Double-click untuk reset`);
       }
 
       updateVisual(initialVal);
@@ -484,6 +567,20 @@
         updateVisual(spec.defaultVal);
         updateChannelDSPParam(ch, spec.key, spec.defaultVal);
       });
+      svg.addEventListener('keydown', (e) => {
+        let next;
+        const step = (spec.max - spec.min) * (e.shiftKey ? 0.1 : 0.01);
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') next = state.channels[ch][spec.key] + step;
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') next = state.channels[ch][spec.key] - step;
+        else if (e.key === 'Home') next = spec.min;
+        else if (e.key === 'End') next = spec.max;
+        else return;
+        e.preventDefault();
+        next = Math.max(spec.min, Math.min(spec.max, next));
+        state.channels[ch][spec.key] = next;
+        updateVisual(next);
+        updateChannelDSPParam(ch, spec.key, next);
+      });
 
       return wrap;
     }
@@ -494,6 +591,10 @@
 
       const trackBox = document.createElement('div');
       trackBox.className = 'm32-fader-well relative w-full max-w-[92px] h-[188px] sm:h-[208px] rounded-xl flex items-center justify-center touch-control cursor-ns-resize px-1.5';
+      trackBox.setAttribute('role', 'slider');
+      trackBox.setAttribute('tabindex', '0');
+      trackBox.setAttribute('aria-valuemin', '-60');
+      trackBox.setAttribute('aria-valuemax', '10');
 
       const m32Scale = [
         { db: 10, label: '10' },
@@ -559,6 +660,9 @@
         const pct = 1 - norm;
         cap.style.top = `calc(${topPad}px + ${pct} * (100% - ${topPad + bottomPad + capHeight}px))`;
         dbLabel.textContent = db <= -59.5 ? '-∞ dB' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
+        trackBox.setAttribute('aria-valuenow', String(Number(db.toFixed(1))));
+        trackBox.setAttribute('aria-valuetext', dbLabel.textContent);
+        trackBox.title = `${isMaster ? 'Master' : id} fader: ${dbLabel.textContent} • Double-click untuk unity`;
       }
 
       setFaderPosition(initialDb);
@@ -569,6 +673,7 @@
         const relY = clientY - rect.top - (topPad + capHeight / 2);
         const norm = 1 - Math.max(0, Math.min(1, relY / travelPx));
         const db = normToDb(norm);
+        initialDb = db;
         setFaderPosition(db);
         onChange(db);
       }
@@ -585,8 +690,22 @@
       });
 
       trackBox.addEventListener('dblclick', () => {
+        initialDb = 0;
         setFaderPosition(0);
         onChange(0);
+      });
+      trackBox.addEventListener('keydown', (e) => {
+        let next;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') next = initialDb + (e.shiftKey ? 5 : 1);
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') next = initialDb - (e.shiftKey ? 5 : 1);
+        else if (e.key === 'Home') next = -60;
+        else if (e.key === 'End') next = 10;
+        else return;
+        e.preventDefault();
+        next = Math.max(-60, Math.min(10, next));
+        initialDb = next;
+        setFaderPosition(next);
+        onChange(next);
       });
 
       wrapper.appendChild(trackBox);
@@ -620,22 +739,74 @@
       return 'AUDIO';
     }
 
+    function supportsAudioOutputSelection() {
+      if (audioCtx) return typeof audioCtx.setSinkId === 'function';
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      return !!(AudioContextClass && AudioContextClass.prototype &&
+        typeof AudioContextClass.prototype.setSinkId === 'function');
+    }
+
+    function updateOutputSupportUI() {
+      const badge = document.getElementById('sink-support-badge');
+      if (!badge) return;
+      const supported = supportsAudioOutputSelection();
+      badge.textContent = supported ? 'setSinkId READY' : 'DEFAULT OUTPUT';
+      badge.title = supported
+        ? 'Browser mendukung pemilihan perangkat output.'
+        : 'Safari/iOS atau browser ini tidak mendukung setSinkId; output memakai perangkat default.';
+      badge.className = supported
+        ? 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+        : 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+    }
+
+    function describeAudioDeviceError(error, purpose) {
+      const name = error && error.name;
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+        return `Izin ${purpose} ditolak. Izinkan akses audio di pengaturan situs/browser, lalu coba lagi.`;
+      }
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        return `${purpose} tidak ditemukan. Periksa perangkat input dan driver audio.`;
+      }
+      if (name === 'NotReadableError' || name === 'TrackStartError') {
+        return `${purpose} tidak bisa dibuka. Tutup aplikasi lain yang memakai perangkat, lalu periksa driver.`;
+      }
+      if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+        return `Pengaturan ${purpose} tidak didukung perangkat ini. Pilih input lain atau ubah mode Raw.`;
+      }
+      if (name === 'TypeError') {
+        return `Akses ${purpose} memerlukan browser modern melalui HTTPS atau localhost.`;
+      }
+      const detail = error && error.message ? ` ${error.message}` : '';
+      return `Gagal mengakses ${purpose}.${detail}`;
+    }
+
     async function scanAudioHardware(requestPermission = false) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
         showToast('Browser ini tidak menyediakan akses perangkat audio. Gunakan browser terbaru melalui HTTPS atau localhost.');
         return;
       }
 
+      let permissionGranted = !requestPermission;
       if (requestPermission) {
         try {
+          if (!navigator.mediaDevices.getUserMedia) {
+            throw new Error('getUserMedia tidak tersedia; gunakan HTTPS atau localhost.');
+          }
           const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
           tempStream.getTracks().forEach(t => t.stop());
+          permissionGranted = true;
         } catch (err) {
-          showToast('Izin mikrofon diperlukan untuk membaca nama perangkat audio');
+          showToast(describeAudioDeviceError(err, 'mikrofon'));
         }
       }
 
-      const devices = await navigator.mediaDevices.enumerateDevices();
+      let devices;
+      try {
+        devices = await navigator.mediaDevices.enumerateDevices();
+      } catch (err) {
+        showToast(describeAudioDeviceError(err, 'daftar perangkat audio'));
+        return;
+      }
       const inputs = devices.filter(d => d.kind === 'audioinput');
       const outputs = devices.filter(d => d.kind === 'audiooutput');
 
@@ -644,7 +815,7 @@
 
       document.getElementById('stat-devices').textContent = `${inputs.length} In / ${outputs.length} Out`;
 
-      [1, 2].forEach(ch => {
+      CHANNEL_IDS.forEach(ch => {
         const sel = document.getElementById(`hw-in-select-${ch}`);
         const prevVal = state.channels[ch].inputDeviceId;
         sel.innerHTML = '';
@@ -675,29 +846,32 @@
       const outSel = document.getElementById('hw-out-select');
       const prevSink = state.outputSinkId;
       outSel.innerHTML = '';
+      const defaultOption = document.createElement('option');
+      defaultOption.value = 'default';
+      defaultOption.textContent = 'Default playback device';
+      outSel.appendChild(defaultOption);
 
-      if (outputs.length === 0) {
+      outputs.filter(dev => dev.deviceId !== 'default').forEach((dev, idx) => {
         const opt = document.createElement('option');
-        opt.value = 'default';
-        opt.textContent = 'Default playback device';
+        opt.value = dev.deviceId;
+        const cleanName = dev.label || `Output Driver #${idx + 1}`;
+        const badge = classifyDriverBadge(cleanName);
+        opt.textContent = `[${badge}] ${cleanName}`;
         outSel.appendChild(opt);
-      } else {
-        outputs.forEach((dev, idx) => {
-          const opt = document.createElement('option');
-          opt.value = dev.deviceId;
-          const cleanName = dev.label || `Output Driver #${idx + 1}`;
-          const badge = classifyDriverBadge(cleanName);
-          opt.textContent = `[${badge}] ${cleanName}`;
-          outSel.appendChild(opt);
-        });
-      }
+      });
 
       if ([...outSel.options].some(o => o.value === prevSink)) {
         outSel.value = prevSink;
+      } else {
+        state.outputSinkId = 'default';
+        state.outputDeviceLabel = 'Default playback device';
+        dsp.outputSinkId = 'default';
+        outSel.value = 'default';
       }
 
       renderOutputDevices();
-      if (requestPermission) {
+      updateOutputSupportUI();
+      if (requestPermission && permissionGranted) {
         showToast(`Ditemukan ${inputs.length} input dan ${outputs.length} output audio`);
       }
     }
@@ -707,21 +881,17 @@
     }
 
     function renderSourceLists() {
-      const sources = [
-        { id: 'internal', label: 'Synth',   icon: '🎵' },
-        { id: 'file',     label: 'File',    icon: '📁' },
-        { id: 'driver',   label: 'Driver',  icon: '🔌' },
-        { id: 'system',   label: 'Capture', icon: '🖥️' }
-      ];
-
-      [1, 2].forEach(ch => {
+      CHANNEL_IDS.forEach(ch => {
         const container = document.getElementById(`source-list-${ch}`);
         container.innerHTML = '';
-        sources.forEach(src => {
+        CHANNEL_SOURCES.forEach(src => {
           const active = state.channels[ch].source === src.id;
           const btn = document.createElement('button');
           btn.onclick = () => selectChannelSource(ch, src.id);
-          btn.className = `flex flex-col items-center justify-center py-1.5 px-1 rounded-lg border text-center transition ${
+          btn.title = src.id === 'file'
+            ? 'Pilih file audio lokal, lalu tekan PUTAR untuk mendengarkan.'
+            : `${src.label} sebagai input channel ${ch}`;
+          btn.className = `flex flex-col items-center justify-center py-1.5 px-1 rounded-lg border text-center transition min-h-[44px] ${
             active
               ? 'bg-amber-500/20 border-amber-500 text-amber-300 shadow-sm font-extrabold'
               : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700 font-semibold'
@@ -735,6 +905,11 @@
 
         const hwBox = document.getElementById(`hw-in-box-${ch}`);
         hwBox.classList.toggle('hidden', state.channels[ch].source !== 'driver');
+        const filePlayButton = document.getElementById(`btn-file-play-${ch}`);
+        const fileReady = !!(dsp.ch[ch].audioEl && dsp.ch[ch].audioEl.src);
+        filePlayButton.classList.toggle('hidden', state.channels[ch].source !== 'file' || !fileReady);
+        filePlayButton.textContent = dsp.ch[ch].audioEl && !dsp.ch[ch].audioEl.paused ? 'JEDA' : 'PUTAR';
+        document.getElementById(`ch${ch}-file-name`).textContent = state.channels[ch].sourceLabel;
       });
     }
 
@@ -742,9 +917,8 @@
       const container = document.getElementById('output-device-list');
       container.innerHTML = '';
 
-      const list = state.hardwareDevices.outputs.length > 0
-        ? state.hardwareDevices.outputs
-        : [{ deviceId: 'default', label: 'Default playback device' }];
+      const list = [{ deviceId: 'default', label: 'Default playback device' }]
+        .concat(state.hardwareDevices.outputs.filter(dev => dev.deviceId !== 'default'));
 
       list.forEach((dev, idx) => {
         const label = dev.label || `Output Device #${idx + 1}`;
@@ -778,25 +952,61 @@
     }
 
     async function selectOutputSinkDevice(sinkId) {
-      state.outputSinkId = sinkId;
       const outSel = document.getElementById('hw-out-select');
-      const selectedOption = outSel.options[outSel.selectedIndex];
-      const label = selectedOption ? selectedOption.textContent : sinkId;
-      state.outputDeviceLabel = label;
+      const selectedOption = [...outSel.options].find(option => option.value === sinkId);
+      const label = selectedOption ? selectedOption.textContent : 'Default playback device';
+      const previousSinkId = dsp.outputSinkId || 'default';
+      const previousLabel = previousSinkId === 'default'
+        ? 'Default playback device'
+        : ((state.hardwareDevices.outputs.find(dev => dev.deviceId === previousSinkId) || {}).label || 'Selected output');
 
+      if (sinkId !== 'default' && !supportsAudioOutputSelection()) {
+        state.outputSinkId = 'default';
+        state.outputDeviceLabel = 'Default playback device';
+        outSel.value = 'default';
+        document.getElementById('info-output-text').textContent = 'Output aktif: Default playback device';
+        renderOutputDevices();
+        updateOutputSupportUI();
+        showToast('Browser ini tidak mendukung setSinkId (umumnya Safari/iOS). Output tetap memakai perangkat default.');
+        return;
+      }
+
+      state.outputSinkId = sinkId;
+      state.outputDeviceLabel = label;
       document.getElementById('info-output-text').textContent = `Output aktif: ${label}`;
       renderOutputDevices();
 
-      if (!audioCtx) initAudioEngine();
-
-      if (typeof audioCtx.setSinkId === 'function') {
-        try {
-          await audioCtx.setSinkId(sinkId === 'default' ? '' : sinkId);
-          showToast(`Output dirutekan ke: ${label}`);
-        } catch (err) {
-          showToast(`Gagal pindah output: ${err.message}`);
-        }
+      if (!audioCtx) {
+        updateOutputSupportUI();
+        if (sinkId !== 'default') showToast(`Output ${label} akan dipakai setelah audio diaktifkan.`);
+        return;
       }
+
+      if (typeof audioCtx.setSinkId !== 'function') {
+        state.outputSinkId = previousSinkId;
+        state.outputDeviceLabel = previousLabel;
+        outSel.value = previousSinkId;
+        document.getElementById('info-output-text').textContent = `Output aktif: ${previousLabel}`;
+        renderOutputDevices();
+        updateOutputSupportUI();
+        showToast('Pemilihan output khusus tidak didukung. Perangkat output sebelumnya tetap dipakai.');
+        return;
+      }
+
+      try {
+        await audioCtx.setSinkId(sinkId === 'default' ? '' : sinkId);
+        dsp.outputSinkId = sinkId;
+        showToast(`Output dirutekan ke: ${label}`);
+      } catch (error) {
+        console.error('Gagal mengubah perangkat output audio:', error);
+        state.outputSinkId = previousSinkId;
+        state.outputDeviceLabel = previousLabel;
+        outSel.value = previousSinkId;
+        document.getElementById('info-output-text').textContent = `Output aktif: ${previousLabel}`;
+        renderOutputDevices();
+        showToast(`Gagal pindah ke ${label}: ${error.message}. Output sebelumnya tetap dipakai.`);
+      }
+      updateOutputSupportUI();
     }
 
     async function bindHardwareInputDevice(ch, deviceId) {
@@ -807,35 +1017,31 @@
     }
 
     async function rebindHardwareInput(ch) {
-      if (!audioCtx) initAudioEngine();
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-        updatePowerUI();
-      }
-
-      if (dsp.ch[ch].activeStream) {
-        dsp.ch[ch].activeStream.getTracks().forEach(t => t.stop());
-        dsp.ch[ch].activeStream = null;
-      }
-      if (dsp.ch[ch].streamSourceNode) {
-        try { dsp.ch[ch].streamSourceNode.disconnect(); } catch (e) {}
-        dsp.ch[ch].streamSourceNode = null;
-      }
-
-      const rawMode = document.getElementById(`raw-audio-${ch}`).checked;
-      const devId = state.channels[ch].inputDeviceId;
-
-      const audioConstraints = {
-        echoCancellation: !rawMode,
-        noiseSuppression: !rawMode,
-        autoGainControl: !rawMode,
-        channelCount: 2
-      };
-      if (devId && devId !== 'default') {
-        audioConstraints.deviceId = { exact: devId };
-      }
-
       try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Input mikrofon memerlukan browser modern melalui HTTPS atau localhost.');
+        }
+        if (!audioCtx) initAudioEngine();
+
+        if (dsp.ch[ch].activeStream) {
+          dsp.ch[ch].activeStream.getTracks().forEach(t => t.stop());
+          dsp.ch[ch].activeStream = null;
+        }
+        if (dsp.ch[ch].streamSourceNode) {
+          try { dsp.ch[ch].streamSourceNode.disconnect(); } catch (error) {}
+          dsp.ch[ch].streamSourceNode = null;
+        }
+
+        const rawMode = document.getElementById(`raw-audio-${ch}`).checked;
+        const devId = state.channels[ch].inputDeviceId;
+        const audioConstraints = {
+          echoCancellation: !rawMode,
+          noiseSuppression: !rawMode,
+          autoGainControl: !rawMode,
+          channelCount: 2
+        };
+        if (devId && devId !== 'default') audioConstraints.deviceId = { exact: devId };
+
         const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
         dsp.ch[ch].activeStream = stream;
         const srcNode = audioCtx.createMediaStreamSource(stream);
@@ -845,53 +1051,104 @@
         await scanAudioHardware(false);
         const sel = document.getElementById(`hw-in-select-${ch}`);
         const devLabel = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : 'Audio input device';
+        state.channels[ch].sourceLabel = devLabel;
         document.getElementById(`ch${ch}-file-name`).textContent = devLabel;
         showToast(`CH ${ch} terhubung ke ${devLabel}`);
       } catch (err) {
-        showToast(`Gagal membuka driver input CH ${ch}: ${err.message}`);
+        console.error(`Gagal menghubungkan input audio CH ${ch}:`, err);
+        showToast(describeAudioDeviceError(err, `input mikrofon CH ${ch}`));
       }
     }
 
     async function toggleAudioEngine() {
-      if (!audioCtx) initAudioEngine();
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-        state.audioStarted = true;
-      } else if (audioCtx.state === 'running') {
-        await audioCtx.suspend();
+      const creatingContext = !audioCtx;
+      try {
+        if (creatingContext) initAudioEngine(true);
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        } else if (audioCtx.state === 'running' && !creatingContext) {
+          await audioCtx.suspend();
+        } else if (audioCtx.state !== 'running') {
+          throw new Error(`Status AudioContext tidak dikenal: ${audioCtx.state}`);
+        }
+        state.audioStarted = audioCtx.state === 'running';
+        audioInitializationError = '';
+      } catch (error) {
+        console.error('Gagal mengaktifkan mesin audio:', error);
+        if (creatingContext && audioCtx) {
+          const failedContext = audioCtx;
+          audioCtx = null;
+          failedContext.close().catch(closeError => {
+            console.error('Gagal menutup AudioContext yang tidak dapat diaktifkan:', closeError);
+          });
+        }
         state.audioStarted = false;
+        audioInitializationError = error.name === 'NotAllowedError'
+          ? 'Browser memblokir audio. Gunakan tombol ini lagi dan izinkan audio pada situs.'
+          : `Audio gagal diaktifkan: ${error.message || error}`;
+        showToast(audioInitializationError);
       }
       updatePowerUI();
     }
 
     function updatePowerUI() {
       const running = audioCtx && audioCtx.state === 'running';
+      const badge = document.getElementById('audio-engine-badge');
       const dot = document.getElementById('engine-dot');
       const statusText = document.getElementById('engine-status-text');
       const btn = document.getElementById('btn-power-audio');
       const btnLabel = document.getElementById('btn-power-label');
 
+      if (audioInitializationError) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+        statusText.textContent = 'AUDIO ERROR';
+        statusText.className = 'text-red-400';
+        badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-950/70 text-red-300 border border-red-800';
+        btn.className = 'audio-power-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-red-700 hover:bg-red-600 text-white shadow-lg transition active:scale-95';
+        btnLabel.textContent = 'COBA LAGI';
+        btn.title = audioInitializationError;
+        btn.setAttribute('aria-label', audioInitializationError);
+        btn.setAttribute('aria-pressed', 'false');
+        return;
+      }
+
+      badge.className = running
+        ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-800'
+        : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-800 text-zinc-400 border border-zinc-700';
+      btn.setAttribute('aria-pressed', String(!!running));
+      btn.setAttribute('aria-label', running ? 'Jeda audio' : 'Aktifkan audio');
+      btn.title = running ? 'Audio aktif; tekan untuk menjeda mesin audio.' : 'Aktifkan mesin audio; diperlukan sebelum mixer mengeluarkan suara.';
       if (running) {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
         statusText.textContent = 'DSP LIVE';
         statusText.className = 'text-emerald-400';
-        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-black shadow-lg transition active:scale-95';
+        btn.className = 'audio-power-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-black shadow-lg transition active:scale-95';
         btnLabel.textContent = 'AUDIO AKTIF';
       } else {
         dot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-500';
         statusText.textContent = 'STANDBY';
         statusText.className = 'text-zinc-400';
-        btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition active:scale-95';
+        btn.className = 'audio-power-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition active:scale-95';
         btnLabel.textContent = 'AKTIFKAN AUDIO';
       }
     }
 
-    function initAudioEngine() {
+    function initAudioEngine(allowAutoStart = false) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) throw new Error('Web Audio API tidak didukung browser ini.');
       audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
-
-      if (typeof audioCtx.setSinkId === 'function' && state.outputSinkId && state.outputSinkId !== 'default') {
-        audioCtx.setSinkId(state.outputSinkId).catch(() => {});
+      const context = audioCtx;
+      context.onstatechange = () => {
+        if (audioCtx !== context) return;
+        state.audioStarted = audioCtx.state === 'running';
+        updatePowerUI();
+      };
+      if (!allowAutoStart && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(error => {
+          console.error('Gagal menahan AudioContext hingga aktivasi pengguna:', error);
+          audioInitializationError = `Audio standby gagal: ${error.message || error}`;
+          updatePowerUI();
+        });
       }
 
       document.getElementById('stat-samplerate').textContent = `${(audioCtx.sampleRate / 1000).toFixed(1)} kHz`;
@@ -999,7 +1256,7 @@
       dsp.splitter.connect(dsp.analyserR, 1);
       dsp.outputLevelGain.connect(audioCtx.destination);
 
-      [1, 2].forEach(ch => {
+      CHANNEL_IDS.forEach(ch => {
         const c = dsp.ch[ch];
         const bankKey = ch === 1 ? 'a' : 'b';
         c.inputBus = audioCtx.createGain();
@@ -1019,17 +1276,7 @@
         c.hpfActiveGain.gain.value = 0;
         c.hpfMerge = audioCtx.createGain();
 
-        c.eqxFilters = DN360_FREQS.map(freq => {
-          const f = audioCtx.createBiquadFilter();
-          f.type = 'peaking';
-          f.frequency.value = freq;
-          f.Q.value = 4.5;
-          f.gain.value = 0;
-          return f;
-        });
-        for (let i = 0; i < c.eqxFilters.length - 1; i++) {
-          c.eqxFilters[i].connect(c.eqxFilters[i + 1]);
-        }
+        c.eqxFilters = RGDN360.createBandFilters(audioCtx);
 
         c.dnLevelGain = audioCtx.createGain();
         c.dnLevelGain.gain.value = dbToGain(state.dn360[bankKey].levelDb);
@@ -1045,6 +1292,10 @@
         c.eqLow = audioCtx.createBiquadFilter();
         c.eqLow.type = 'lowshelf';
         c.eqLow.frequency.value = 100;
+        c.channelHpf = audioCtx.createBiquadFilter();
+        c.channelHpf.type = state.channels[ch].hpfOn ? 'highpass' : 'allpass';
+        c.channelHpf.frequency.value = state.channels[ch].hpfFreq;
+        c.channelHpf.Q.value = 0.707;
 
         c.eqHiMid = audioCtx.createBiquadFilter(); c.eqHiMid.type = 'peaking'; c.eqHiMid.frequency.value = 3000; c.eqHiMid.Q.value = 1.2;
         c.eqLoMid = audioCtx.createBiquadFilter(); c.eqLoMid.type = 'peaking'; c.eqLoMid.frequency.value = 400; c.eqLoMid.Q.value = 1.2;
@@ -1061,6 +1312,7 @@
         c.chAnalyser.fftSize = 128;
 
         c.lineInBus.connect(c.trimGain);
+        c.channelHpf.connect(c.eqLow);
         c.eqLow.connect(c.eqLoMid); c.eqLoMid.connect(c.eqHiMid); c.eqHiMid.connect(c.eqHigh);
         c.eqHigh.connect(c.panner);
         c.panner.connect(c.faderGain);
@@ -1070,7 +1322,7 @@
         c.aux1Gain.connect(dsp.aux1OutBus);
         c.aux2Gain.connect(dsp.aux2OutBus);
 
-        ['gain', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'pan'].forEach(k => {
+        ['gain', 'hpfFreq', 'high', 'hiMidFreq', 'hiMidGain', 'loMidFreq', 'loMidGain', 'low', 'aux1', 'aux2', 'pan'].forEach(k => {
           updateChannelDSPParam(ch, k, state.channels[ch][k]);
         });
         applyChannelGain(ch);
@@ -1080,8 +1332,23 @@
       applySpxParameters();
       applyMasterGain();
       recomputeAudioRouting();
-      setTimeout(() => { if (typeof recomputeAudioRouting === 'function') recomputeAudioRouting(); }, 80);      startInternalSynthLoop();
-      showToast('ZQ Audio DSP Engine Aktif');
+      try {
+        RGSPX990.install();
+      } catch (error) {
+        console.error('SPX990 DSP gagal diinisialisasi:', error);
+        showToast('SPX990 tidak dapat diinisialisasi. DSP mixer tetap aktif.');
+      }
+      RGDbx160A.install().catch(error => {
+        console.error('dbx 160A AudioWorklet gagal diinisialisasi:', error);
+        showToast('dbx 160A memakai compressor Web Audio standar (AudioWorklet tidak tersedia).');
+      });
+      if (state.outputSinkId !== 'default') selectOutputSinkDevice(state.outputSinkId);
+      if (allowAutoStart || audioCtx.state === 'suspended') updatePowerUI();
+      setTimeout(() => { if (typeof recomputeAudioRouting === 'function') recomputeAudioRouting(); }, 80);
+      startInternalSynthLoop();
+      showToast(audioCtx.state === 'running'
+        ? 'Audio DSP engine aktif.'
+        : 'Audio DSP siap. Tekan AKTIFKAN AUDIO untuk mendengar.');
     }
 
     function startInternalSynthLoop() {
@@ -1094,37 +1361,33 @@
         if (!audioCtx || audioCtx.state !== 'running') return;
         const now = audioCtx.currentTime;
 
-        if (state.channels[1].source === 'internal') {
+        CHANNEL_IDS.forEach(ch => {
+          const bass = ch % 2 === 0;
+          if (state.channels[ch].source !== 'internal' || (bass && step % 2 !== 0)) return;
+          const sequence = bass ? ch2Bass : ch1Notes;
+          const seqStep = bass ? Math.floor(step / 2) : step;
+          const octave = Math.pow(2, Math.floor((ch - 1) / 2));
           const osc = audioCtx.createOscillator();
           const env = audioCtx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(ch1Notes[step % ch1Notes.length], now);
+          const duration = bass ? 0.45 : 0.25;
+          osc.type = bass ? 'sawtooth' : 'triangle';
+          osc.frequency.setValueAtTime(sequence[seqStep % sequence.length] * octave, now);
           env.gain.setValueAtTime(0.001, now);
-          env.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
-          env.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-          osc.connect(env);
-          env.connect(dsp.ch[1].inputBus);
+          env.gain.exponentialRampToValueAtTime(bass ? 0.22 : 0.16, now + (bass ? 0.03 : 0.02));
+          env.gain.exponentialRampToValueAtTime(0.001, now + duration - 0.01);
+          if (bass) {
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 320;
+            osc.connect(filter);
+            filter.connect(env);
+          } else {
+            osc.connect(env);
+          }
+          env.connect(dsp.ch[ch].inputBus);
           osc.start(now);
-          osc.stop(now + 0.25);
-        }
-
-        if (state.channels[2].source === 'internal' && step % 2 === 0) {
-          const osc = audioCtx.createOscillator();
-          const env = audioCtx.createGain();
-          osc.type = 'sawtooth';
-          const filter = audioCtx.createBiquadFilter();
-          filter.type = 'lowpass';
-          filter.frequency.value = 320;
-          osc.frequency.setValueAtTime(ch2Bass[(step / 2) % ch2Bass.length], now);
-          env.gain.setValueAtTime(0.001, now);
-          env.gain.exponentialRampToValueAtTime(0.22, now + 0.03);
-          env.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-          osc.connect(filter);
-          filter.connect(env);
-          env.connect(dsp.ch[2].inputBus);
-          osc.start(now);
-          osc.stop(now + 0.45);
-        }
+          osc.stop(now + duration);
+        });
 
         step++;
       }, 260);
@@ -1144,25 +1407,34 @@
       }
 
       state.channels[ch].source = sourceType;
-      renderSourceLists();
-      const filePlayButton = document.getElementById(`btn-file-play-${ch}`);
-      filePlayButton.classList.toggle('hidden', sourceType !== 'file' || !dsp.ch[ch].audioEl);
-      filePlayButton.textContent = 'PUTAR';
 
       if (sourceType === 'file') {
+        state.channels[ch].sourceLabel = dsp.ch[ch].audioEl ? state.channels[ch].sourceLabel : 'Choose audio file';
+        renderSourceLists();
         // Keep the file picker in the original user gesture for iOS Safari.
         document.getElementById(`file-input-${ch}`).click();
         return;
       }
 
-      if (!audioCtx) await toggleAudioEngine();
+      if (sourceType === 'none') {
+        state.channels[ch].sourceLabel = 'No input';
+        renderSourceLists();
+        return;
+      }
+
+      renderSourceLists();
 
       if (sourceType === 'internal') {
-        document.getElementById(`ch${ch}-file-name`).textContent = ch === 1 ? 'Synth Loop A' : 'Bass Groove B';
+        state.channels[ch].sourceLabel = ch === 1 ? 'Synth Loop A' : ch === 2 ? 'Bass Groove B' : 'Internal synth';
+        document.getElementById(`ch${ch}-file-name`).textContent = state.channels[ch].sourceLabel;
       } else if (sourceType === 'driver') {
         await rebindHardwareInput(ch);
       } else if (sourceType === 'system') {
         try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+            throw new Error('Audio sistem memerlukan browser modern melalui HTTPS atau localhost.');
+          }
+          if (!audioCtx) initAudioEngine();
           const stream = await navigator.mediaDevices.getDisplayMedia({
             video: true,
             audio: {
@@ -1181,11 +1453,17 @@
           const sysNode = audioCtx.createMediaStreamSource(stream);
           dsp.ch[ch].streamSourceNode = sysNode;
           sysNode.connect(dsp.ch[ch].inputBus);
-          document.getElementById(`ch${ch}-file-name`).textContent = 'System / Tab Audio';
+          state.channels[ch].sourceLabel = 'System / Tab Audio';
+          document.getElementById(`ch${ch}-file-name`).textContent = state.channels[ch].sourceLabel;
           showToast(`CH ${ch}: Audio Sistem terhubung (Raw)`);
         } catch (err) {
-          state.channels[ch].source = 'internal';
+          state.channels[ch].source = 'none';
+          state.channels[ch].sourceLabel = 'No input';
           renderSourceLists();
+          if (err.message !== 'no-system-audio') {
+            console.error(`Gagal membuka system audio CH ${ch}:`, err);
+            showToast(describeAudioDeviceError(err, 'audio tab/layar'));
+          }
         }
       }
     }
@@ -1193,7 +1471,16 @@
     function handleFileUpload(ch, event) {
       const file = event.target.files[0];
       if (!file) return;
-      if (!audioCtx) initAudioEngine();
+      if (!audioCtx) {
+        try {
+          initAudioEngine();
+        } catch (error) {
+          console.error('Gagal menyiapkan file audio:', error);
+          showToast(`File audio tidak dapat diputar: ${error.message || error}`);
+          event.target.value = '';
+          return;
+        }
+      }
 
       const url = URL.createObjectURL(file);
       let audioEl = dsp.ch[ch].audioEl;
@@ -1210,6 +1497,7 @@
       audioEl.src = url;
       audioEl.load();
       event.target.value = '';
+      state.channels[ch].sourceLabel = file.name;
 
       const playButton = document.getElementById(`btn-file-play-${ch}`);
       playButton.classList.remove('hidden');
@@ -1240,10 +1528,13 @@
 
       Promise.all([resumePromise, playbackPromise]).then(() => {
         state.audioStarted = true;
+        audioInitializationError = '';
         updatePowerUI();
         playButton.textContent = 'JEDA';
         showToast(`CH ${ch} memutar: ${document.getElementById(`ch${ch}-file-name`).textContent}`);
       }).catch(err => {
+        state.audioStarted = false;
+        updatePowerUI();
         playButton.textContent = 'PUTAR';
         const message = err.name === 'NotAllowedError'
           ? 'Safari menolak pemutaran. Tekan PUTAR setelah file dipilih.'
@@ -1264,6 +1555,7 @@
       const c = dsp.ch[ch];
       const now = audioCtx.currentTime;
       if (key === 'gain') c.trimGain.gain.setTargetAtTime(dbToGain(val), now, 0.015);
+      if (key === 'hpfFreq') c.channelHpf.frequency.setTargetAtTime(val, now, 0.015);
       if (key === 'high') c.eqHigh.gain.setTargetAtTime(val, now, 0.015);
       if (key === 'hiMidFreq') c.eqHiMid.frequency.setTargetAtTime(val, now, 0.015);
       if (key === 'hiMidGain') c.eqHiMid.gain.setTargetAtTime(val, now, 0.015);
@@ -1275,9 +1567,26 @@
       if (key === 'pan')  c.panner.pan.setTargetAtTime(val, now, 0.015);
     }
 
+    function updateChannelHpf(ch) {
+      const filter = dsp.ch[ch].channelHpf;
+      if (filter) filter.type = state.channels[ch].hpfOn ? 'highpass' : 'allpass';
+      const button = document.getElementById(`hpf-ch${ch}`);
+      if (button) {
+        const enabled = state.channels[ch].hpfOn;
+        button.textContent = enabled ? 'IN' : 'OFF';
+        button.classList.toggle('is-active', enabled);
+        button.setAttribute('aria-pressed', String(enabled));
+      }
+    }
+
+    function toggleChannelHpf(ch) {
+      state.channels[ch].hpfOn = !state.channels[ch].hpfOn;
+      updateChannelHpf(ch);
+    }
+
     function applyChannelGain(ch) {
       if (!audioCtx) return;
-      const anySolo = state.channels[1].solo || state.channels[2].solo;
+      const anySolo = CHANNEL_IDS.some(channel => state.channels[channel].solo);
       const chState = state.channels[ch];
       const audible = !chState.mute && (!anySolo || chState.solo);
       const target = audible ? dbToGain(chState.faderDb) : 0;
@@ -1304,21 +1613,17 @@
     function toggleMute(ch) {
       state.channels[ch].mute = !state.channels[ch].mute;
       const btn = document.getElementById(`mute-ch${ch}`);
-      btn.className = state.channels[ch].mute
-        ? 'py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider bg-red-600 text-white shadow shadow-red-600/40 transition'
-        : 'py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/60 bg-red-950/30 text-red-400 hover:bg-red-900/40 transition';
-      applyChannelGain(1);
-      applyChannelGain(2);
+      btn.classList.toggle('is-active', state.channels[ch].mute);
+      btn.setAttribute('aria-pressed', String(state.channels[ch].mute));
+      CHANNEL_IDS.forEach(channel => applyChannelGain(channel));
     }
 
     function toggleSolo(ch) {
       state.channels[ch].solo = !state.channels[ch].solo;
       const btn = document.getElementById(`solo-ch${ch}`);
-      btn.className = state.channels[ch].solo
-        ? 'py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider bg-amber-500 text-black shadow shadow-amber-500/40 transition'
-        : 'py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-amber-900/60 bg-amber-950/30 text-amber-400 hover:bg-amber-900/40 transition';
-      applyChannelGain(1);
-      applyChannelGain(2);
+      btn.classList.toggle('is-active', state.channels[ch].solo);
+      btn.setAttribute('aria-pressed', String(state.channels[ch].solo));
+      CHANNEL_IDS.forEach(channel => applyChannelGain(channel));
     }
 
     // =========================================================================
@@ -1358,6 +1663,11 @@
         DN360_FREQS.forEach((freq, idx) => {
           const col = document.createElement('div');
           col.className = 'w-5 flex flex-col items-center justify-center touch-control cursor-ns-resize shrink-0';
+          col.setAttribute('role', 'slider');
+          col.setAttribute('tabindex', '0');
+          col.setAttribute('aria-label', `DN360 ${bankKey.toUpperCase()} ${formatDN360Freq(freq)} Hz`);
+          col.setAttribute('aria-valuemin', String(-bankState.scale));
+          col.setAttribute('aria-valuemax', String(bankState.scale));
 
           const track = document.createElement('div');
           track.className = 'dn360-fader-track flex items-center justify-center';
@@ -1371,6 +1681,9 @@
             const norm = (clamped + maxScale) / (maxScale * 2);
             const topPx = (1 - norm) * (92 - 20);
             cap.style.top = `${topPx}px`;
+            col.setAttribute('aria-valuenow', String(Number(clamped.toFixed(1))));
+            col.setAttribute('aria-valuetext', `${clamped.toFixed(1)} dB`);
+            col.title = `${formatDN360Freq(freq)} Hz: ${clamped.toFixed(1)} dB • Double-click untuk reset`;
           }
 
           updateCapPos(bankState.bands[idx]);
@@ -1407,6 +1720,19 @@
             document.getElementById('eqx-readout').textContent =
               `${bankKey.toUpperCase()} • ${formatDN360Freq(freq)} : 0.0 dB`;
           });
+          col.addEventListener('keydown', (e) => {
+            let next;
+            if (e.key === 'ArrowUp' || e.key === 'ArrowRight') next = bankState.bands[idx] + 0.5;
+            else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') next = bankState.bands[idx] - 0.5;
+            else if (e.key === 'Home') next = -bankState.scale;
+            else if (e.key === 'End') next = bankState.scale;
+            else return;
+            e.preventDefault();
+            next = Math.max(-bankState.scale, Math.min(bankState.scale, next));
+            bankState.bands[idx] = next;
+            updateCapPos(next);
+            applyEqxFilter(chNum, idx, next);
+          });
 
           container.appendChild(col);
         });
@@ -1420,10 +1746,17 @@
       const bankState = state.dn360[bankKey];
       let startY = 0;
       let startDb = bankState.levelDb;
+      knobEl.setAttribute('role', 'slider');
+      knobEl.setAttribute('tabindex', '0');
+      knobEl.setAttribute('aria-valuemin', '-24');
+      knobEl.setAttribute('aria-valuemax', '6');
 
       function updateKnobAngle(db) {
         const angle = (db / 12) * 130;
         knobEl.style.transform = `rotate(${angle}deg)`;
+        knobEl.setAttribute('aria-valuenow', String(Number(db.toFixed(1))));
+        knobEl.setAttribute('aria-valuetext', `${db.toFixed(1)} dB`);
+        knobEl.title = `DN360 ${bankKey.toUpperCase()} level: ${db.toFixed(1)} dB • Double-click untuk reset`;
       }
       updateKnobAngle(bankState.levelDb);
 
@@ -1455,6 +1788,20 @@
           dsp.ch[chNum].dnLevelGain.gain.setTargetAtTime(1, audioCtx.currentTime, 0.015);
         }
       };
+      knobEl.onkeydown = (e) => {
+        let next;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowRight') next = bankState.levelDb + 0.5;
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') next = bankState.levelDb - 0.5;
+        else if (e.key === 'Home') next = -24;
+        else if (e.key === 'End') next = 6;
+        else return;
+        e.preventDefault();
+        bankState.levelDb = Math.max(-24, Math.min(6, next));
+        updateKnobAngle(bankState.levelDb);
+        if (audioCtx && dsp.ch[chNum].dnLevelGain) {
+          dsp.ch[chNum].dnLevelGain.gain.setTargetAtTime(dbToGain(bankState.levelDb), audioCtx.currentTime, 0.015);
+        }
+      };
     }
 
     function toggleDn360Scale(bankKey) {
@@ -1480,8 +1827,7 @@
 
     function applyEqxFilter(ch, bandIdx, val) {
       if (!audioCtx || !dsp.ch[ch].eqxFilters) return;
-      const effectiveGain = state.eqxBypass ? 0 : val;
-      dsp.ch[ch].eqxFilters[bandIdx].gain.setTargetAtTime(effectiveGain, audioCtx.currentTime, 0.015);
+      RGDN360.setBandGain(audioCtx, dsp.ch[ch].eqxFilters[bandIdx], val, state.eqxBypass);
     }
 
     function toggleEqxBypass() {
@@ -1506,7 +1852,7 @@
         if (audioCtx && dsp.ch[chNum].dnLevelGain) {
           dsp.ch[chNum].dnLevelGain.gain.setTargetAtTime(1, audioCtx.currentTime, 0.015);
         }
-        for (let b = 0; b < 30; b++) applyEqxFilter(chNum, b, 0);
+        for (let b = 0; b < DN360_FREQS.length; b++) applyEqxFilter(chNum, b, 0);
       });
       renderDN360();
       document.getElementById('eqx-readout').textContent = 'A & B • FLAT 0.0 dB';
@@ -1544,28 +1890,32 @@
       showToast(`dbx 160A OverEasy: ${state.dbx.overEasy ? 'ON' : 'HARD KNEE'}`);
     }
 
-    function toggleCompressor() {
-      state.compressorOn = !state.compressorOn;
+    function syncCompressorUi() {
+      const active = state.compressorOn;
       const btn = document.getElementById('btn-toggle-comp');
       const bypassLed = document.getElementById('dbx-bypass-led');
       const rearBadge = document.getElementById('rear-dbx-badge');
+      if (!btn || !bypassLed) return;
 
-      btn.textContent = state.compressorOn ? 'TERPASANG (ON)' : 'PASANG KE RAK (OFF)';
-      btn.className = state.compressorOn
+      btn.textContent = active ? 'TERPASANG (ON)' : 'PASANG KE RAK (OFF)';
+      btn.className = active
         ? 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-black transition'
         : 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition';
-
-      bypassLed.className = state.compressorOn
+      bypassLed.className = active
         ? 'w-2 h-2 rounded-full bg-red-950 border border-red-900 mb-1'
         : 'w-2 h-2 rounded-full bg-red-500 shadow shadow-red-500 mb-1';
 
       if (rearBadge) {
-        rearBadge.textContent = state.compressorOn ? 'ACTIVE IN RACK' : 'BYPASSED';
-        rearBadge.className = state.compressorOn
+        rearBadge.textContent = active ? 'ACTIVE IN RACK' : 'BYPASSED';
+        rearBadge.className = active
           ? 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400'
           : 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
       }
+    }
 
+    function toggleCompressor() {
+      state.compressorOn = !state.compressorOn;
+      syncCompressorUi();
       applyDbxParameters();
       showToast(`dbx 160A Compressor ${state.compressorOn ? 'AKTIF' : 'BYPASS'}`);
     }
@@ -1593,24 +1943,30 @@
       dsp.reverbDelay.delayTime.setTargetAtTime(p.time, now, 0.02);
       dsp.reverbFeedback.gain.setTargetAtTime(p.fb, now, 0.02);
       dsp.reverbWet.gain.setTargetAtTime(state.reverbOn ? state.spx.wetMix : 0.0, now, 0.02);
+      RGSPX990.apply();
+    }
+
+    function syncReverbUi() {
+      const active = state.reverbOn;
+      const btn = document.getElementById('btn-toggle-reverb');
+      const rearBadge = document.getElementById('rear-spx-badge');
+      if (!btn) return;
+
+      btn.textContent = active ? 'TERPASANG (ON)' : 'PASANG KE RAK (OFF)';
+      btn.className = active
+        ? 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-black transition'
+        : 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition';
+      if (rearBadge) {
+        rearBadge.textContent = active ? 'ACTIVE IN RACK' : 'BYPASSED';
+        rearBadge.className = active
+          ? 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400'
+          : 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
+      }
     }
 
     function toggleReverb() {
       state.reverbOn = !state.reverbOn;
-      const btn = document.getElementById('btn-toggle-reverb');
-      const rearBadge = document.getElementById('rear-spx-badge');
-
-      btn.textContent = state.reverbOn ? 'TERPASANG (ON)' : 'PASANG KE RAK (OFF)';
-      btn.className = state.reverbOn
-        ? 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-500 text-black transition'
-        : 'px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-zinc-800 text-zinc-200 border border-zinc-700 hover:border-amber-500 transition';
-
-      if (rearBadge) {
-        rearBadge.textContent = state.reverbOn ? 'ACTIVE IN RACK' : 'BYPASSED';
-        rearBadge.className = state.reverbOn
-          ? 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400'
-          : 'text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400';
-      }
+      syncReverbUi();
 
       // Auto-send subtle AUX 1 if user enables SPX990 while both AUX are completely off
       if (state.reverbOn && state.channels[1].aux1 <= -59 && state.channels[2].aux1 <= -59) {
@@ -1980,11 +2336,11 @@
       const mixerPowerOn  = state.unitPower['pwr-unit2'] !== false;
 
       // 1. Bersihkan koneksi dinamis pada seluruh jack patch
-      const dynamicOutNodes = [
-        dsp.ch[1].inputBus, dsp.ch[2].inputBus,
-        dsp.ch[1].trimGain, dsp.ch[2].trimGain,
-        dsp.ch[1].dnLevelGain, dsp.ch[2].dnLevelGain,
-        dsp.ch[1].chAnalyser, dsp.ch[2].chAnalyser,
+      const dynamicOutNodes = CHANNEL_IDS.flatMap(ch => [
+        dsp.ch[ch].inputBus, dsp.ch[ch].trimGain,
+        dsp.ch[ch].dnLevelGain, dsp.ch[ch].chAnalyser,
+        dsp.ch[ch].insRetBus
+      ]).concat([
         dsp.aux1OutBus, dsp.aux2OutBus,
         dsp.masterOutL, dsp.masterOutR,
         dsp.compMakeupGain,
@@ -1994,7 +2350,7 @@
         dsp.spxInL, dsp.spxInR,
         dsp.dbxInBus,
         dsp.masterBusSplitter
-      ];
+      ]);
       dynamicOutNodes.forEach(n => { if (n) { try { n.disconnect(); } catch (e) {} } });
       if (dsp.mcSat) { try { dsp.mcSat.disconnect(); } catch (e) {} }
 
@@ -2025,8 +2381,12 @@
 
       // 3. Jalur internal Mixer (aktif saat MIXER PWR ON)
       if (mixerPowerOn) {
-        dsp.ch[1].chAnalyser.connect(dsp.masterGain);
-        dsp.ch[2].chAnalyser.connect(dsp.masterGain);
+        CHANNEL_IDS.forEach(ch => dsp.ch[ch].chAnalyser.connect(dsp.masterGain));
+        if (sourcePowerOn) {
+          CHANNEL_IDS.filter(ch => ch > 2).forEach(ch => {
+            dsp.ch[ch].inputBus.connect(dsp.ch[ch].lineInBus);
+          });
+        }
 
         // Stereo Aux Return (Mono-normalled jika hanya RET L yang dicolok)
         const retLConnected = isJackOccupied('mix_ret_l');
@@ -2045,18 +2405,21 @@
         }
       }
 
-      // Channel Insert Return (Normalled langsung dari trimGain ke eqLow jika INS RTN tidak dicolok)
-      [1, 2].forEach(ch => {
+      // DN360 insert remains on channels 1-2; all other strips are hardwired.
+      CHANNEL_IDS.forEach(ch => {
         const c = dsp.ch[ch];
-        const bankKey = ch === 1 ? 'a' : 'b';
-        const retJack = ch === 1 ? 'mix_ins1_ret' : 'mix_ins2_ret';
-        c.hpfActiveGain.gain.value = state.dn360[bankKey].hpf30 ? 1 : 0;
-        c.hpfBypassGain.gain.value = state.dn360[bankKey].hpf30 ? 0 : 1;
-
-        if (isJackOccupied(retJack)) {
-          c.insRetBus.connect(c.eqLow);
+        if (ch <= 2) {
+          const bankKey = ch === 1 ? 'a' : 'b';
+          const retJack = ch === 1 ? 'mix_ins1_ret' : 'mix_ins2_ret';
+          c.hpfActiveGain.gain.value = state.dn360[bankKey].hpf30 ? 1 : 0;
+          c.hpfBypassGain.gain.value = state.dn360[bankKey].hpf30 ? 0 : 1;
+          if (isJackOccupied(retJack)) {
+            c.insRetBus.connect(c.channelHpf);
+          } else {
+            c.trimGain.connect(c.channelHpf);
+          }
         } else {
-          c.trimGain.connect(c.eqLow);
+          c.trimGain.connect(c.channelHpf);
         }
       });
 
@@ -2128,8 +2491,10 @@
         }
       });
 
-      dsp.ch[1].zqPatched = mixerPowerOn && ch1HasSignal;
-      dsp.ch[2].zqPatched = mixerPowerOn && ch2HasSignal;
+      CHANNEL_IDS.forEach(ch => {
+        const hasInput = ch === 1 ? ch1HasSignal : ch === 2 ? ch2HasSignal : sourcePowerOn && state.channels[ch].source !== 'none';
+        dsp.ch[ch].zqPatched = mixerPowerOn && hasInput;
+      });
     }
 
     function updatePatchStatus() {
@@ -2215,6 +2580,7 @@
         if (levelR >= peakHoldR) { peakHoldR = levelR; holdTimerR = 1.1; } else if (holdTimerR > 0) { holdTimerR -= dt; } else { peakHoldR = Math.max(0, peakHoldR - dt * 0.45); }
         updateLEDColumn(document.querySelectorAll('#vu-left .vu-seg'), levelL, peakHoldL);
         updateLEDColumn(document.querySelectorAll('#vu-right .vu-seg'), levelR, peakHoldR);
+        updateChannelMeters();
       (function(){
         const isRun = typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "running";
         const stepDt = (typeof dt !== "undefined" && isFinite(dt) && dt > 0) ? Math.min(dt, 0.1) : 0.016;
@@ -2394,23 +2760,46 @@
       });
     }
 
+    const channelMeterBuffer = new Float32Array(128);
+    function updateChannelMeters() {
+      const live = audioCtx && audioCtx.state === 'running';
+      CHANNEL_IDS.forEach(ch => {
+        const analyser = dsp.ch[ch].chAnalyser;
+        const meter = document.getElementById(`channel-meter-${ch}`);
+        if (!meter) return;
+        let peak = 0;
+        if (live && analyser) {
+          analyser.getFloatTimeDomainData(channelMeterBuffer);
+          for (let i = 0; i < channelMeterBuffer.length; i++) {
+            peak = Math.max(peak, Math.abs(channelMeterBuffer[i]));
+          }
+        }
+        const db = peak > 0 ? 20 * Math.log10(peak) : -72;
+        const litCount = Math.max(0, Math.min(12, Math.round((db + 54) / 54 * 12)));
+        Array.from(meter.children).forEach((led, index) => {
+          const active = index >= 12 - litCount;
+          led.classList.toggle('is-lit', active);
+          led.classList.toggle('is-warm', active && index >= 8 && index < 10);
+          led.classList.toggle('is-hot', active && index >= 10);
+        });
+      });
+    }
+
     function selectFocusTarget(target) {
       state.focusedTarget = target;
       applyFocusTargetUI();
     }
     function applyFocusTargetUI() {
       const t = state.focusedTarget || 'ch1';
-      const s1 = document.getElementById('channel-strip-1');
-      const s2 = document.getElementById('channel-strip-2');
       const sm = document.getElementById('master-strip');
-      if (s1) s1.style.boxShadow = t === 'ch1' ? '0 0 0 2px #f59e0b, 0 0 18px rgba(245,158,11,0.35), inset 0 1px 0 rgba(255,255,255,0.18)' : '';
-      if (s2) s2.style.boxShadow = t === 'ch2' ? '0 0 0 2px #f59e0b, 0 0 18px rgba(245,158,11,0.35), inset 0 1px 0 rgba(255,255,255,0.18)' : '';
+      CHANNEL_IDS.forEach(ch => {
+        const strip = document.getElementById(`channel-strip-${ch}`);
+        if (strip) strip.style.boxShadow = t === `ch${ch}` ? '0 0 0 2px #f59e0b, 0 0 18px rgba(245,158,11,0.35), inset 0 1px 0 rgba(255,255,255,0.18)' : '';
+        const routing = document.getElementById(`routing-box-ch${ch}`);
+        if (routing) routing.classList.toggle('hidden', t !== `ch${ch}`);
+      });
       if (sm) sm.style.boxShadow = t === 'master' ? '0 0 0 2px #f59e0b, 0 0 18px rgba(245,158,11,0.35), inset 0 1px 0 rgba(255,255,255,0.18)' : '';
-      const b1 = document.getElementById('routing-box-ch1');
-      const b2 = document.getElementById('routing-box-ch2');
       const bm = document.getElementById('routing-box-master');
-      if (b1) b1.classList.toggle('hidden', t !== 'ch1');
-      if (b2) b2.classList.toggle('hidden', t !== 'ch2');
       if (bm) bm.classList.toggle('hidden', t !== 'master');
       const bs = document.getElementById('spectrum-box');
       if (bs) bs.classList.toggle('hidden', t !== 'master');

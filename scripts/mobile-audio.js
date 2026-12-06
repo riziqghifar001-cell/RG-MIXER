@@ -1,1 +1,13 @@
-document.addEventListener("pointerdown",function(){if(typeof audioCtx!=="undefined"&&audioCtx&&audioCtx.state==="suspended"){audioCtx.resume().then(function(){if(typeof updatePowerUI==="function")updatePowerUI();});}},{passive:true});if(typeof navigator!=="undefined"&&navigator.mediaDevices&&typeof navigator.mediaDevices.enumerateDevices!=="function"){document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById("sink-support-badge");if(b){b.textContent="NO MEDIA API";b.className="text-[9px] font-mono-tech px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";}});}
+(function () {
+  'use strict';
+
+  function updateOutputCapability() {
+    if (typeof updateOutputSupportUI === 'function') updateOutputSupportUI();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateOutputCapability, { once: true });
+  } else {
+    updateOutputCapability();
+  }
+})();
