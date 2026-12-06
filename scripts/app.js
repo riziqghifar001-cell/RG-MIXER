@@ -93,16 +93,16 @@
 
     function initUI() {
       const knobSpecs = [
-        { key: 'gain', label: 'GAIN', min: -60, max: 20, defaultVal: 0, unit: ' dB', color: '#e5e7eb', leftTag: '-60', rightTag: '+20' },
-        { key: 'high', label: 'HIGH', min: -15, max: 15, defaultVal: 0, unit: ' dB', color: '#38bdf8', leftTag: '-15', rightTag: '+15' },
-        { key: 'hiMidFreq', label: 'H-MID FRQ', min: 600, max: 10000, defaultVal: 3000, unit: 'Hz', color: '#4ade80', leftTag: '600', rightTag: '10k' },
-        { key: 'hiMidGain', label: 'H-MID GN',  min: -15, max: 15, defaultVal: 0, unit: ' dB', color: '#22c55e', leftTag: '-15', rightTag: '+15' },
-        { key: 'loMidFreq', label: 'L-MID FRQ', min: 80, max: 1600, defaultVal: 400, unit: 'Hz', color: '#34d399', leftTag: '80', rightTag: '1k6' },
-        { key: 'loMidGain', label: 'L-MID GN',  min: -15, max: 15, defaultVal: 0, unit: ' dB', color: '#10b981', leftTag: '-15', rightTag: '+15' },
-        { key: 'low',  label: 'LOW',  min: -15, max: 15, defaultVal: 0, unit: ' dB', color: '#f59e0b', leftTag: '-15', rightTag: '+15' },
-        { key: 'aux1', label: 'AUX 1', min: -60, max: 10, defaultVal: -60, unit: ' dB', color: '#a1a1aa', leftTag: '-60', rightTag: '+10' },
-        { key: 'aux2', label: 'AUX 2', min: -60, max: 10, defaultVal: -60, unit: ' dB', color: '#a1a1aa', leftTag: '-60', rightTag: '+10' },
-        { key: 'pan',  label: 'PAN',  min: -1, max: 1, defaultVal: 0, unit: '', color: '#f59e0b', leftTag: 'L', rightTag: 'R' }
+        { key: 'gain', label: 'GAIN', min: -60, max: 20, defaultVal: 0, unit: ' dB', leftTag: '-60', rightTag: '+20' },
+        { key: 'high', label: 'HIGH', min: -15, max: 15, defaultVal: 0, unit: ' dB', leftTag: '-15', rightTag: '+15' },
+        { key: 'hiMidFreq', label: 'H-MID FRQ', min: 600, max: 10000, defaultVal: 3000, unit: 'Hz', leftTag: '600', rightTag: '10k' },
+        { key: 'hiMidGain', label: 'H-MID GN',  min: -15, max: 15, defaultVal: 0, unit: ' dB', leftTag: '-15', rightTag: '+15' },
+        { key: 'loMidFreq', label: 'L-MID FRQ', min: 80, max: 1600, defaultVal: 400, unit: 'Hz', leftTag: '80', rightTag: '1k6' },
+        { key: 'loMidGain', label: 'L-MID GN',  min: -15, max: 15, defaultVal: 0, unit: ' dB', leftTag: '-15', rightTag: '+15' },
+        { key: 'low',  label: 'LOW',  min: -15, max: 15, defaultVal: 0, unit: ' dB', leftTag: '-15', rightTag: '+15' },
+        { key: 'aux1', label: 'AUX 1', min: -60, max: 10, defaultVal: -60, unit: ' dB', leftTag: '-60', rightTag: '+10' },
+        { key: 'aux2', label: 'AUX 2', min: -60, max: 10, defaultVal: -60, unit: ' dB', leftTag: '-60', rightTag: '+10' },
+        { key: 'pan',  label: 'PAN',  min: -1, max: 1, defaultVal: 0, unit: '', leftTag: 'L', rightTag: 'R' }
       ];
 
       [1, 2].forEach(ch => {
@@ -289,66 +289,131 @@
       const svgNS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(svgNS, 'svg');
       svg.setAttribute('viewBox', '0 0 64 64');
-      svg.setAttribute('class', 'w-10 h-10 sm:w-11 sm:h-11 overflow-visible');
+      svg.setAttribute('class', 'analog-knob w-10 h-10 sm:w-11 sm:h-11 overflow-visible');
 
       const uid = `knob_${ch}_${spec.key}`;
       const defs = document.createElementNS(svgNS, 'defs');
       defs.innerHTML = `
-        <radialGradient id="${uid}_skirt" cx="35%" cy="30%" r="70%">
-          <stop offset="0%" stop-color="#4b5262" />
-          <stop offset="55%" stop-color="#1e222a" />
-          <stop offset="100%" stop-color="#090a0d" />
+        <linearGradient id="${uid}_skirt" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#515653" />
+          <stop offset="18%" stop-color="#252a29" />
+          <stop offset="52%" stop-color="#090c0c" />
+          <stop offset="82%" stop-color="#303533" />
+          <stop offset="100%" stop-color="#090b0b" />
         </radialGradient>
-        <radialGradient id="${uid}_cap" cx="32%" cy="28%" r="72%">
-          <stop offset="0%" stop-color="${spec.color}" />
-          <stop offset="70%" stop-color="#1f242d" />
-          <stop offset="100%" stop-color="#0a0c10" />
+        <radialGradient id="${uid}_cap" cx="31%" cy="23%" r="82%">
+          <stop offset="0%" stop-color="#fff9e9" />
+          <stop offset="28%" stop-color="#e4dcc9" />
+          <stop offset="66%" stop-color="#a39f91" />
+          <stop offset="91%" stop-color="#68675f" />
+          <stop offset="100%" stop-color="#393a36" />
         </radialGradient>
+        <linearGradient id="${uid}_hub" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fff5d8" />
+          <stop offset="42%" stop-color="#b29a66" />
+          <stop offset="100%" stop-color="#443b28" />
+        </linearGradient>
+        <filter id="${uid}_shadow" x="-35%" y="-35%" width="180%" height="190%">
+          <feDropShadow dx="1.2" dy="2.8" stdDeviation="2.4" flood-color="#000000" flood-opacity="0.9" />
+        </filter>
+        <clipPath id="${uid}_faceClip">
+          <circle cx="32" cy="32" r="14.35" />
+        </clipPath>
+        <linearGradient id="${uid}_grain" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.12" />
+          <stop offset="50%" stop-color="#ffffff" stop-opacity="0.025" />
+          <stop offset="100%" stop-color="#101312" stop-opacity="0.13" />
+        </linearGradient>
       `;
       svg.appendChild(defs);
+
+      const addSvg = (tag, attrs, parent = svg) => {
+        const element = document.createElementNS(svgNS, tag);
+        Object.entries(attrs).forEach(([name, value]) => element.setAttribute(name, String(value)));
+        parent.appendChild(element);
+        return element;
+      };
 
       const bgArc = document.createElementNS(svgNS, 'path');
       bgArc.setAttribute('d', describeArc(32, 32, 27.5, -135, 135));
       bgArc.setAttribute('fill', 'none');
-      bgArc.setAttribute('stroke', '#181b20');
-      bgArc.setAttribute('stroke-width', '3.5');
+      bgArc.setAttribute('stroke', '#171a19');
+      bgArc.setAttribute('stroke-width', '2.4');
       bgArc.setAttribute('stroke-linecap', 'round');
 
       const valArc = document.createElementNS(svgNS, 'path');
       valArc.setAttribute('fill', 'none');
-      valArc.setAttribute('stroke', spec.color);
-      valArc.setAttribute('stroke-width', '3.5');
+      valArc.setAttribute('stroke', '#c8aa72');
+      valArc.setAttribute('stroke-width', '2.4');
       valArc.setAttribute('stroke-linecap', 'round');
 
-      const skirt = document.createElementNS(svgNS, 'circle');
-      skirt.setAttribute('cx', '32');
-      skirt.setAttribute('cy', '32');
-      skirt.setAttribute('r', '21.5');
-      skirt.setAttribute('fill', `url(#${uid}_skirt)`);
-      skirt.setAttribute('stroke', '#090a0d');
-      skirt.setAttribute('stroke-width', '1.5');
-
-      const body = document.createElementNS(svgNS, 'circle');
-      body.setAttribute('cx', '32');
-      body.setAttribute('cy', '32');
-      body.setAttribute('r', '15.5');
-      body.setAttribute('fill', `url(#${uid}_cap)`);
-      body.setAttribute('stroke', 'rgba(255,255,255,0.25)');
-      body.setAttribute('stroke-width', '1');
-
-      const pointer = document.createElementNS(svgNS, 'line');
-      pointer.setAttribute('x1', '32');
-      pointer.setAttribute('y1', '30');
-      pointer.setAttribute('x2', '32');
-      pointer.setAttribute('y2', '12.5');
-      pointer.setAttribute('stroke', '#ffffff');
-      pointer.setAttribute('stroke-width', '2.8');
-      pointer.setAttribute('stroke-linecap', 'round');
+      addSvg('path', { d: describeArc(32, 32, 27.5, -135, 135), fill: 'none', stroke: '#69532f', 'stroke-width': '0.55', 'stroke-linecap': 'round', opacity: '0.8' });
 
       svg.appendChild(bgArc);
       svg.appendChild(valArc);
-      svg.appendChild(skirt);
-      svg.appendChild(body);
+
+      for (let index = 0; index <= 10; index++) {
+        const angle = (-135 + index * 27 - 90) * Math.PI / 180;
+        const major = index % 2 === 0;
+        const inner = major ? 22.4 : 23.2;
+        const outer = major ? 25.1 : 24.9;
+        addSvg('line', {
+          x1: 32 + Math.cos(angle) * inner,
+          y1: 32 + Math.sin(angle) * inner,
+          x2: 32 + Math.cos(angle) * outer,
+          y2: 32 + Math.sin(angle) * outer,
+          stroke: major ? '#d2c19b' : '#858a85',
+          'stroke-width': major ? '0.9' : '0.55',
+          'stroke-linecap': 'round',
+          opacity: major ? '0.8' : '0.48'
+        });
+      }
+
+      addSvg('circle', { cx: '32', cy: '32', r: '21.5', fill: `url(#${uid}_skirt)`, stroke: '#080a0a', 'stroke-width': '1.1', filter: `url(#${uid}_shadow)` });
+      addSvg('circle', { cx: '32', cy: '32', r: '20.8', fill: 'none', stroke: '#a7ada8', 'stroke-width': '0.65', 'stroke-opacity': '0.62' });
+
+      for (let index = 0; index < 36; index++) {
+        const angle = index * Math.PI * 2 / 36;
+        const inner = 15.8;
+        const outer = 20.25;
+        addSvg('line', {
+          x1: 32 + Math.cos(angle) * inner,
+          y1: 32 + Math.sin(angle) * inner,
+          x2: 32 + Math.cos(angle) * outer,
+          y2: 32 + Math.sin(angle) * outer,
+          stroke: index % 2 === 0 ? '#c1ad80' : '#030505',
+          'stroke-width': index % 2 === 0 ? '0.55' : '0.7',
+          'stroke-linecap': 'butt',
+          opacity: index % 2 === 0 ? '0.6' : '0.8'
+        });
+      }
+
+      addSvg('circle', { cx: '32', cy: '32', r: '15.55', fill: '#171611', stroke: '#d0b475', 'stroke-width': '0.7', 'stroke-opacity': '0.9' });
+      addSvg('circle', { cx: '32', cy: '32', r: '14.8', fill: `url(#${uid}_cap)`, stroke: '#3f3828', 'stroke-width': '0.7' });
+      addSvg('circle', { cx: '32', cy: '32', r: '14.15', fill: 'none', stroke: '#f5e8c7', 'stroke-width': '0.35', 'stroke-opacity': '0.3' });
+
+      const grain = addSvg('g', { 'clip-path': `url(#${uid}_faceClip)` });
+      for (let index = 0; index < 13; index++) {
+        const y = 19 + index * 2.15;
+        addSvg('line', {
+          x1: '17',
+          y1: y,
+          x2: '47',
+          y2: y,
+          stroke: index % 2 === 0 ? '#ffffff' : '#171b19',
+          'stroke-width': '0.35',
+          opacity: index % 2 === 0 ? '0.11' : '0.07'
+        }, grain);
+      }
+      addSvg('circle', { cx: '32', cy: '32', r: '14.2', fill: `url(#${uid}_grain)`, 'clip-path': `url(#${uid}_faceClip)` });
+      addSvg('path', { d: 'M 22 25 A 13 13 0 0 1 35 19', fill: 'none', stroke: '#ffffff', 'stroke-width': '0.75', 'stroke-linecap': 'round', opacity: '0.3' });
+
+      const pointer = addSvg('g', {});
+      addSvg('line', { x1: '32', y1: '30', x2: '32', y2: '17.5', stroke: '#171a18', 'stroke-width': '3.2', 'stroke-linecap': 'round' }, pointer);
+      addSvg('line', { x1: '32', y1: '29.5', x2: '32', y2: '18', stroke: '#fffdf5', 'stroke-width': '1.35', 'stroke-linecap': 'round' }, pointer);
+      addSvg('circle', { cx: '32', cy: '32', r: '2.5', fill: `url(#${uid}_hub)`, stroke: '#252a28', 'stroke-width': '0.55' });
+      addSvg('circle', { cx: '32', cy: '32', r: '0.8', fill: '#f5f2e9', opacity: '0.85' });
+
       svg.appendChild(pointer);
 
       dialRow.appendChild(leftLbl);
@@ -788,12 +853,11 @@
     }
 
     async function toggleAudioEngine() {
-      const isFirstStart = !audioCtx;
-      if (isFirstStart) initAudioEngine();
-      if (isFirstStart || audioCtx.state !== 'running') {
+      if (!audioCtx) initAudioEngine();
+      if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
         state.audioStarted = true;
-      } else {
+      } else if (audioCtx.state === 'running') {
         await audioCtx.suspend();
         state.audioStarted = false;
       }
@@ -1120,23 +1184,8 @@
           document.getElementById(`ch${ch}-file-name`).textContent = 'System / Tab Audio';
           showToast(`CH ${ch}: Audio Sistem terhubung (Raw)`);
         } catch (err) {
-          if (dsp.ch[ch].activeStream) {
-            dsp.ch[ch].activeStream.getTracks().forEach(track => track.stop());
-            dsp.ch[ch].activeStream = null;
-          }
-          if (dsp.ch[ch].streamSourceNode) {
-            try { dsp.ch[ch].streamSourceNode.disconnect(); } catch (e) {}
-            dsp.ch[ch].streamSourceNode = null;
-          }
           state.channels[ch].source = 'internal';
           renderSourceLists();
-          document.getElementById(`ch${ch}-file-name`).textContent = ch === 1 ? 'Synth Loop A' : 'Bass Groove B';
-          if (err.message !== 'no-system-audio') {
-            const message = err.name === 'NotAllowedError'
-              ? 'Izin tangkap layar/audio ditolak.'
-              : `Gagal menangkap audio: ${err.message || err.name}`;
-            showToast(message);
-          }
         }
       }
     }

@@ -88,7 +88,7 @@
         <div id="channel-strip-1" onpointerdown="selectFocusTarget('ch1')" class="strip-bg rounded-xl p-1.5 sm:p-2 flex flex-col justify-between relative transition-all cursor-pointer">
           <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 left-1.5 opacity-75"></div>
           <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 right-1.5 opacity-75"></div>
-          <div class="flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
+          <div class="channel-strip-header flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
             <span class="font-black text-xs sm:text-sm tracking-wider text-zinc-100 drop-shadow">CH 1</span>
             <div class="flex items-center gap-1">
               <span class="text-[9px] font-bold text-zinc-400">PEAK</span>
@@ -96,9 +96,9 @@
             </div>
           </div>
 
-          <div id="knobs-ch1" class="grid grid-cols-2 gap-x-1 gap-y-1.5 items-start justify-items-center my-1"></div>
+          <div id="knobs-ch1" class="channel-control-sections flex flex-col my-1"></div>
 
-          <div class="grid grid-cols-2 gap-1.5 my-2">
+          <div class="channel-switches flex items-center justify-center gap-3 my-2">
             <button id="mute-ch1" onclick="toggleMute(1)"
               class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition" type="button">
               MUTE
@@ -116,7 +116,7 @@
         <div id="channel-strip-2" onpointerdown="selectFocusTarget('ch2')" class="strip-bg rounded-xl p-1.5 sm:p-2 flex flex-col justify-between relative transition-all cursor-pointer">
           <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 left-1.5 opacity-75"></div>
           <div class="phillips-screw !w-2.5 !h-2.5 absolute top-1.5 right-1.5 opacity-75"></div>
-          <div class="flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
+          <div class="channel-strip-header flex items-center justify-between border-b border-zinc-700/80 pb-1.5 mb-2 px-3">
             <span class="font-black text-xs sm:text-sm tracking-wider text-zinc-100 drop-shadow">CH 2</span>
             <div class="flex items-center gap-1">
               <span class="text-[9px] font-bold text-zinc-400">PEAK</span>
@@ -124,9 +124,9 @@
             </div>
           </div>
 
-          <div id="knobs-ch2" class="grid grid-cols-2 gap-x-1 gap-y-1.5 items-start justify-items-center my-1"></div>
+          <div id="knobs-ch2" class="channel-control-sections flex flex-col my-1"></div>
 
-          <div class="grid grid-cols-2 gap-1.5 my-2">
+          <div class="channel-switches flex items-center justify-center gap-3 my-2">
             <button id="mute-ch2" onclick="toggleMute(2)"
               class="py-1.5 rounded-lg text-[10px] sm:text-xs font-extrabold tracking-wider border border-red-900/70 bg-gradient-to-b from-red-950/60 to-black text-red-400 shadow-inner hover:bg-red-900/40 transition" type="button">
               MUTE
