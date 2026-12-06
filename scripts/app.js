@@ -788,11 +788,12 @@
     }
 
     async function toggleAudioEngine() {
-      if (!audioCtx) initAudioEngine();
-      if (audioCtx.state === 'suspended') {
+      const isFirstStart = !audioCtx;
+      if (isFirstStart) initAudioEngine();
+      if (isFirstStart || audioCtx.state !== 'running') {
         await audioCtx.resume();
         state.audioStarted = true;
-      } else if (audioCtx.state === 'running') {
+      } else {
         await audioCtx.suspend();
         state.audioStarted = false;
       }
@@ -1119,8 +1120,23 @@
           document.getElementById(`ch${ch}-file-name`).textContent = 'System / Tab Audio';
           showToast(`CH ${ch}: Audio Sistem terhubung (Raw)`);
         } catch (err) {
+          if (dsp.ch[ch].activeStream) {
+            dsp.ch[ch].activeStream.getTracks().forEach(track => track.stop());
+            dsp.ch[ch].activeStream = null;
+          }
+          if (dsp.ch[ch].streamSourceNode) {
+            try { dsp.ch[ch].streamSourceNode.disconnect(); } catch (e) {}
+            dsp.ch[ch].streamSourceNode = null;
+          }
           state.channels[ch].source = 'internal';
           renderSourceLists();
+          document.getElementById(`ch${ch}-file-name`).textContent = ch === 1 ? 'Synth Loop A' : 'Bass Groove B';
+          if (err.message !== 'no-system-audio') {
+            const message = err.name === 'NotAllowedError'
+              ? 'Izin tangkap layar/audio ditolak.'
+              : `Gagal menangkap audio: ${err.message || err.name}`;
+            showToast(message);
+          }
         }
       }
     }
